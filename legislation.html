@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Legislation Library — Hospital at Ekhaya</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#0F2A43; --ink-soft:#4A5C70; --paper:#F7F6F2; --line:#E3DFD4; --gold:#B8912F; --gold-soft:#F1E7CD; --amber:#9A6B12; --amber-soft:#FBEFD8; --danger:#A6303A; --blue:#1E5F8F; --blue-soft:#E8F1F8; --gray-soft:#EDEDED; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font-family:'Inter',sans-serif; font-size:14px; }
+  h1,h2,h3 { font-family:'Fraunces',serif; font-weight:600; letter-spacing:-0.01em; }
+  #authScreen { min-height:100vh; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:18px; }
+  .seal { width:56px; height:56px; border-radius:50%; border:2px solid var(--gold); display:flex; align-items:center; justify-content:center; font-family:'Fraunces',serif; font-size:22px; color:var(--gold); }
+  .auth-card { background:#fff; border:1px solid var(--line); padding:40px; width:340px; max-width:92vw; text-align:center; }
+  .auth-card h1 { font-size:20px; margin:12px 0 4px; } .auth-card p { color:var(--ink-soft); margin:0 0 20px; font-size:13px; }
+  .auth-card input { width:100%; padding:10px 12px; margin-bottom:10px; border:1px solid var(--line); border-radius:3px; font:inherit; }
+  .auth-card button { width:100%; padding:10px 12px; background:var(--ink); color:#fff; border:none; border-radius:3px; font-weight:600; font-size:13px; cursor:pointer; }
+  #authError { color:var(--danger); font-size:12px; min-height:16px; margin-top:6px; }
+  #app { display:none; }
+  header.top { background:var(--ink); color:#fff; padding:22px 36px; display:flex; align-items:baseline; justify-content:space-between; gap:16px; }
+  .eyebrow { font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--gold-soft); opacity:.85; }
+  header.top h1 { color:#fff; font-size:24px; margin:2px 0 0; }
+  .who { font-size:12px; color:#c7d2df; text-align:right; } .who button { background:none; border:1px solid #3c5a76; color:#dce6ef; padding:4px 10px; border-radius:3px; font-size:11px; margin-top:6px; cursor:pointer; }
+  main { padding:28px 36px 60px; max-width:1100px; margin:0 auto; }
+  .note { background:var(--blue-soft); border:1px solid #c9dcea; color:#234e6e; padding:10px 14px; border-radius:3px; font-size:12.5px; margin-bottom:12px; line-height:1.5; }
+  .note.warn { background:var(--amber-soft); border-color:#ecd7a8; color:#6d4a0c; }
+  .toolbar { display:flex; gap:10px; align-items:center; margin:16px 0; flex-wrap:wrap; }
+  .toolbar input { padding:9px 12px; border:1px solid var(--line); border-radius:3px; font:inherit; width:340px; max-width:100%; background:#fff; }
+  .count { color:var(--ink-soft); font-size:12px; }
+  .grp { margin-bottom:22px; } .grp h2 { font-size:17px; margin:0 0 8px; padding-bottom:6px; border-bottom:2px solid var(--ink); }
+  .act { background:#fff; border:1px solid var(--line); border-left:3px solid var(--gold); padding:14px 18px; margin-bottom:8px; display:grid; grid-template-columns:1fr auto; gap:6px 18px; align-items:start; }
+  .act h3 { margin:0 0 4px; font-size:15px; } .act .rel { color:var(--ink-soft); font-size:13px; line-height:1.5; }
+  .act .meta { font-size:12px; color:var(--ink-soft); margin-top:6px; } .act .meta b { color:var(--ink); font-weight:600; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; padding:2px 8px; border-radius:20px; background:var(--gray-soft); color:var(--ink-soft); margin-right:6px; }
+  .open { display:inline-block; background:var(--ink); color:#fff; text-decoration:none; padding:9px 16px; border-radius:3px; font-weight:600; font-size:13px; white-space:nowrap; text-align:center; }
+  .open:hover { background:#16385a; } .size { display:block; font-size:11px; color:var(--ink-soft); text-align:center; margin-top:4px; }
+  .todo { background:#fff; border:1px solid var(--line); padding:14px 18px; } .todo li { margin:6px 0; font-size:13px; line-height:1.5; } .todo ul { margin:0; padding-left:18px; }
+  .empty { text-align:center; padding:40px; color:var(--ink-soft); background:#fff; border:1px solid var(--line); }
+  @media (max-width:700px) { main { padding:14px 12px 50px; } header.top { padding:16px; } .act { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div id="authScreen"><div class="seal">HAE</div><div class="auth-card"><h1>Legislation Library</h1><p>HOSPITAL AT EKHAYA — sign in with your Ekhaya Connect account</p>
+  <input type="email" id="loginEmail" placeholder="Email" autocomplete="username" /><input type="password" id="loginPassword" placeholder="Password" autocomplete="current-password" /><button id="loginBtn">Sign in</button><div id="authError"></div></div></div>
+<div id="app">
+  <header class="top"><div><div class="eyebrow">HOSPITAL AT EKHAYA — Annexure E, Governance item 1 (HAE-LIC-GOV01)</div><h1>Legislation Library</h1></div><div class="who"><div id="whoName">—</div><button id="signOutBtn">Sign out</button></div></header>
+  <main>
+    <div class="note">The Acts, regulations and national guidelines that govern the services HOSPITAL AT EKHAYA renders: medical ward, psychiatric ward, casualty and pharmacy. Each entry shows why it matters and which inspection items it supports. Our policies cite these Acts in their Legal and Regulatory Framework sections.</div>
+    <div class="note warn"><b>Check before relying on a section.</b> Several copies are the original text as enacted. Check later amendments before relying on a specific section; the notes on each entry say which. Register HAE-LIC-GOV01 V1, 30 September 2026, reviewed annually by the COO.</div>
+    <div class="toolbar"><input type="search" id="q" placeholder="Search by Act, subject or inspection item (e.g. consent, POPIA, UM-25)" /><span class="count" id="count"></span></div>
+    <div id="list"></div>
+    <div class="grp" id="todoWrap"><h2>Still to obtain and file</h2><div class="todo"><ul>
+      <li><b>R158 of 1980</b>: Regulations governing private hospitals and unattached operating-theatre units, or the Northern Cape equivalent (the licensing regulations the NC licence is issued under; DoH Quality Assurance to confirm which applies).</li>
+      <li><b>SANC Regulations R.2598 of 1984</b> (Scope of Practice) and <b>R.387 of 1985</b> (Acts or Omissions); confirm with SANC whether the replacement scope-of-practice regulation is in force.</li>
+      <li><b>OHS Act regulations</b>: Hazardous Biological Agents (2022), Hazardous Chemical Agents (2021), General Safety, Electrical Installation and Pressure Equipment.</li>
+      <li><b>National IPC Strategic Framework and Manual (2020)</b> and the other guidelines listed in IPC-03.</li>
+      <li><b>Tobacco Products Control Act 83 of 1993</b> (read with policy OPE-002); <b>National Building Regulations and Building Standards Act 103 of 1977</b> (SANS 10400); <b>National Health Insurance Act 20 of 2023</b> (for awareness).</li>
+    </ul></div></div>
+  </main>
+</div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+const firebaseConfig = {
+  apiKey: "AIzaSyBla6UBluNcWVKPSU8U30IuTSubLb7R2Kc", authDomain: "hae-vuma-92fca.firebaseapp.com", projectId: "hae-vuma-92fca",
+  storageBucket: "hae-vuma-92fca.firebasestorage.app", messagingSenderId: "1052424261313", appId: "1:1052424261313:web:a4bebe68d6f9ba14fa0e40",
+};
+const app = initializeApp(firebaseConfig); const auth = getAuth(app);
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ACTS = [{"id": "A01", "group": "A", "groupName": "Health establishments, licensing and quality", "title": "National Health Act 61 of 2003", "rel": "Framework for health establishments. Covers patient rights (informed consent, information, confidentiality, health records, complaints) and OHSC norms and standards. NB: ss 36\u201340 (Certificate of Need) were declared unconstitutional by the Constitutional Court on 19 May 2026.", "tool": "GOV-01, CAE-01, UM-06, UM-25", "note": "Original as enacted (GG 26595, 2004). Amended by Act 12 of 2013.", "file": "legislation/a01.pdf", "mb": 3.0}, {"id": "A02", "group": "A", "groupName": "Health establishments, licensing and quality", "title": "NHA Regulations: Norms and Standards Applicable to Different Categories of Health Establishments (GN R67, 2 Feb 2018)", "rel": "OHSC compliance standards: governance, clinical governance, patient rights, clinical support, IPC, facilities and infrastructure.", "tool": "GOV-02, GOV-04, CAE, IPC, MNT", "note": "GG 41419.", "file": "legislation/a02.pdf", "mb": 0.6}, {"id": "A20", "group": "A", "groupName": "Health establishments, licensing and quality", "title": "National Guideline for Patient Safety Incident Reporting and Learning, v2 (NDoH, 2022)", "rel": "National standard for classifying, reporting, investigating and learning from patient safety incidents (adverse events).", "tool": "CAE-06 to CAE-09, NM-15, UM-04", "note": "Guideline, not legislation. Referenced by OHSC inspectors.", "file": "legislation/a20.pdf", "mb": 1.0}, {"id": "A04", "group": "B", "groupName": "Health professions and nursing practice", "title": "Nursing Act 33 of 2005", "rel": "Establishes SANC and covers registration and annual licensing of nurses, practice standards and professional conduct.", "tool": "GOV-01, NM-01, HR-15", "note": "Original as enacted (GG 28883, 2006).", "file": "legislation/a04.pdf", "mb": 0.6}, {"id": "A05", "group": "B", "groupName": "Health professions and nursing practice", "title": "Health Professions Act 56 of 1974", "rel": "Establishes HPCSA and covers registration of doctors, psychologists, OTs and other professionals. Ethical rules of conduct apply.", "tool": "GOV-01, HR-15", "note": "Original as enacted. Amended many times, including Act 29 of 2007.", "file": "legislation/a05.pdf", "mb": 7.3}, {"id": "A06", "group": "C", "groupName": "Mental health (psychiatric ward)", "title": "Mental Health Care Act 17 of 2002", "rel": "Voluntary, assisted and involuntary care; 72-hour assessment; care and treatment of users; seclusion and restraint; leave of absence; abscondment; review boards.", "tool": "GOV-01, UM-25, UM-26", "note": "Original as enacted (GG 24024).", "file": "legislation/a06.pdf", "mb": 2.5}, {"id": "A07", "group": "C", "groupName": "Mental health (psychiatric ward)", "title": "MHCA General Regulations, 2004 (GN R1467)", "rel": "Procedures and prescribed forms (MHCA 01 onward) for admissions, transfers, leave, seclusion and mechanical restraint.", "tool": "UM-25, UM-26", "note": "In force 15 Dec 2004.", "file": "legislation/a07.pdf", "mb": 0.2}, {"id": "A21", "group": "C", "groupName": "Mental health (psychiatric ward)", "title": "MHCA General Regulations: Amendment (GN R1590, 23 Dec 2016)", "rel": "Amends the 2004 General Regulations. Read together with A07.", "tool": "UM-25", "note": "GG 40515.", "file": "legislation/a21.pdf", "mb": 0.8}, {"id": "A08", "group": "D", "groupName": "Medicines and pharmacy", "title": "Medicines and Related Substances Act 101 of 1965", "rel": "Scheduling of medicines, prescribing, S5/S6 control, registers and the SAHPRA framework.", "tool": "GOV-01, UM-03, PHA-09 to PHA-13", "note": "Original 1965 text only. The Act is heavily amended, so a consolidated copy is recommended.", "file": "legislation/a08.pdf", "mb": 1.0}, {"id": "A09", "group": "D", "groupName": "Medicines and pharmacy", "title": "General Regulations under the Medicines Act (GN R859, 25 Aug 2017)", "rel": "Labelling of dispensed medicines, registers, storage and record-keeping requirements.", "tool": "PHA-11, PHA-13", "note": "GG 41064. Amended 2023.", "file": "legislation/a09.pdf", "mb": 6.7}, {"id": "A10", "group": "D", "groupName": "Medicines and pharmacy", "title": "Pharmacy Act 53 of 1974", "rel": "Establishes SAPC and covers the responsible pharmacist, pharmacy licensing and recording of pharmacy premises.", "tool": "PHA-01, PHA-02", "note": "Original as enacted.", "file": "legislation/a10.pdf", "mb": 1.6}, {"id": "A14", "group": "E", "groupName": "Patient information, consent and children", "title": "Protection of Personal Information Act 4 of 2013", "rel": "Health information is special personal information. Governs processing, security and breaches.", "tool": "UM-25, HR-18", "note": "In force 1 July 2020 (JustGov consolidated copy).", "file": "legislation/a14.pdf", "mb": 0.2}, {"id": "A15", "group": "E", "groupName": "Patient information, consent and children", "title": "Promotion of Access to Information Act 2 of 2000", "rel": "Patients' and third parties' access to records. HAE must keep a PAIA manual.", "tool": "UM-25", "note": "JustGov consolidated copy.", "file": "legislation/a15.pdf", "mb": 0.2}, {"id": "A16", "group": "E", "groupName": "Patient information, consent and children", "title": "Children's Act 38 of 2005", "rel": "Consent to medical treatment and surgery by or for children (s 129).", "tool": "UM-25", "note": "Original as enacted.", "file": "legislation/a16.pdf", "mb": 2.6}, {"id": "A12", "group": "F", "groupName": "Employment", "title": "Basic Conditions of Employment Act 75 of 1997", "rel": "Working hours, overtime, leave and sick leave.", "tool": "HR-01, HR-11, HR-13, NM-10", "note": "Original as enacted.", "file": "legislation/a12.pdf", "mb": 0.4}, {"id": "A13", "group": "F", "groupName": "Employment", "title": "Employment Equity Act 55 of 1998", "rel": "EE plan, reports and fair discrimination. The 2022 amendments came into force on 1 Jan 2025 (sectoral targets).", "tool": "HR-01", "note": "Original as enacted. Read with Amendment Act 4 of 2022.", "file": "legislation/a13.pdf", "mb": 0.9}, {"id": "A22", "group": "F", "groupName": "Employment", "title": "Labour Relations Act 66 of 1995", "rel": "Discipline, dismissal (Schedule 8 Code of Good Practice) and dispute resolution.", "tool": "HR-01", "note": "Original as enacted.", "file": "legislation/a22.pdf", "mb": 0.7}, {"id": "A17", "group": "F", "groupName": "Employment", "title": "Compensation for Occupational Injuries and Diseases Act 130 of 1993", "rel": "Reporting and compensation of occupational injuries and diseases, e.g. needlestick and TB.", "tool": "OHS-06, OHS-08", "note": "Original as enacted. Amended by Act 10 of 2022.", "file": "legislation/a17.pdf", "mb": 0.2}, {"id": "A11", "group": "G", "groupName": "Occupational health, food and environment", "title": "Occupational Health and Safety Act 85 of 1993", "rel": "CEO duties (s 16), appointments, H&S representatives and committees, incident reporting.", "tool": "OHS-01 to OHS-03, MNT-02", "note": "Original as enacted. Regulations to be added (see list of items still to obtain).", "file": "legislation/a11.pdf", "mb": 2.1}, {"id": "A18", "group": "G", "groupName": "Occupational health, food and environment", "title": "Regulations: General Hygiene Requirements for Food Premises (GN R638, 22 Jun 2018)", "rel": "Certificate of acceptability for the kitchen, food handler training and hygiene.", "tool": "FOOD-03, FOOD-09, FOOD-11", "note": "Under the Foodstuffs, Cosmetics and Disinfectants Act 54 of 1972.", "file": "legislation/a18.pdf", "mb": 5.6}, {"id": "A19", "group": "G", "groupName": "Occupational health, food and environment", "title": "National Environmental Management: Waste Act 59 of 2008", "rel": "Duty of care for health care risk waste, and the service provider's contracts and records.", "tool": "IPC-10 to IPC-14", "note": "GG 32000.", "file": "legislation/a19.pdf", "mb": 1.7}];
+function render() {
+  const q = $('q').value.trim().toLowerCase(); let shown = 0, html = '';
+  const groups = [...new Set(ACTS.map((a) => a.group))];
+  for (const g of groups) {
+    const items = ACTS.filter((a) => a.group === g && (!q || (a.id + ' ' + a.title + ' ' + a.rel + ' ' + a.tool + ' ' + a.note + ' ' + a.groupName).toLowerCase().includes(q)));
+    if (!items.length) continue; shown += items.length;
+    html += `<div class="grp"><h2>${g}. ${esc(items[0].groupName)}</h2>` + items.map((a) => `<div class="act"><div><h3>${esc(a.title)}</h3><div class="rel">${esc(a.rel)}</div><div class="meta"><span class="tag">${esc(a.id)}</span><b>Inspection items:</b> ${esc(a.tool)}<br><b>Copy on file:</b> ${esc(a.note)}</div></div><div><a class="open" href="${esc(a.file)}" target="_blank" rel="noopener">Open PDF</a><span class="size">${a.mb} MB</span></div></div>`).join('') + '</div>';
+  }
+  $('list').innerHTML = html || '<div class="empty">Nothing matches that search.</div>';
+  $('count').textContent = shown + ' of ' + ACTS.length + ' shown';
+  $('todoWrap').style.display = q ? 'none' : 'block';
+}
+$('q').addEventListener('input', render);
+$('loginBtn').addEventListener('click', async () => { $('authError').textContent = ''; try { await signInWithEmailAndPassword(auth, $('loginEmail').value.trim(), $('loginPassword').value); } catch (e) { $('authError').textContent = 'Sign-in failed: ' + (e.code || e.message); } });
+$('signOutBtn').addEventListener('click', () => signOut(auth));
+onAuthStateChanged(auth, (user) => {
+  if (!user) { $('authScreen').style.display = 'flex'; $('app').style.display = 'none'; return; }
+  $('authScreen').style.display = 'none'; $('app').style.display = 'block'; $('whoName').textContent = user.displayName || user.email; render();
+});
+</script>
+</body>
+</html>

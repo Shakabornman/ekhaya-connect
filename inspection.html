@@ -265,7 +265,7 @@ function renderHome() {
   const q = state.q.trim().toLowerCase();
   const hits = q ? lines.filter((l) => `${l.ref} ${l.question} ${l.standard} ${(l.policies || []).map((p) => p.code + ' ' + p.title).join(' ')}`.toLowerCase().includes(q)) : [];
   $('view').innerHTML = `
-    <div class="note">Pilot: Governance, Communication and PRO, and Complaints and Adverse Events (19 lines, 2026 cycle). Each line shows what the inspector asks, the policies that answer it, and the evidence filed. Policies open from the policy library; they are never copied here.</div>
+    <div class="note">All 20 licensing sections, 275 lines (2026 cycle). The first three (Governance, Communication and PRO, Complaints and Adverse Events) were checked first; the rest were loaded from the binder and the policy register, and their "still needed" text is a starting point to correct. Each line shows what the inspector asks, the policies that answer it, and the evidence filed. Policies open from the policy library; they are never copied here.</div>
     <div class="stat-row">
       <div class="stat"><b>${lines.length}</b><span>Lines</span></div>
       <div class="stat"><b style="color:var(--green)">${all.ready}</b><span>Ready</span></div>

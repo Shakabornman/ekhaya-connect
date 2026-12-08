@@ -142,6 +142,10 @@
   table.reg tr.click { cursor: pointer; } table.reg tr.click:hover { background: var(--paper); }
   .item { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px dashed var(--paper-line); font-size: 13px; flex-wrap: wrap; }
   .item:last-child { border-bottom: none; }
+  .needed { background: var(--amber-soft); border: 1px solid #ecd5a4; border-left: 4px solid var(--amber); padding: 12px 16px; margin-bottom: 18px; }
+  .needed h3 { margin: 0 0 8px; font-size: 15px; color: #6b4a0a; } .needed ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.55; }
+  .needed.done { background: var(--green-soft); border-color: #bfdccb; border-left-color: var(--green); } .needed.done h3 { color: var(--green); }
+  .todo-cell { font-size: 12px; color: #6b4a0a; }
   .hold { background: var(--amber-soft); border: 1px solid #ecd5a4; color: #6b4a0a; padding: 10px 14px; font-size: 13px; margin-bottom: 14px; }
   .daysec { margin-bottom: 26px; page-break-inside: avoid; }
   @media print { header.top, .toolbar, .tabs, .back, .btn, .overlay, .toast, .noprint { display: none !important; } body { background: #fff; } main { padding: 0; max-width: none; } .section { border: none; padding: 0; } table.reg th, table.reg td { padding: 6px 8px; font-size: 11px; } }
@@ -246,6 +250,9 @@ async function openPolicy(code, kindLabel) {
   await openFile(p.storagePath);
 }
 
+const neededList = (l) => (Array.isArray(l.needed) ? l.needed : []).filter(Boolean);
+const neededBox = (l) => { const n = neededList(l); if (l.status === 'ready' && !n.length) return '<div class="needed done"><h3>Nothing is still needed</h3></div>'; return `<div class="needed"><h3>What is still needed</h3>${n.length ? '<ul>' + n.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '<p class="muted">Not listed yet. Use Update to say what is needed.</p>'}</div>`; };
+
 // ---------- Rendering ----------
 function render() {
   const f = { home: renderHome, section: renderSection, line: renderLine, day: renderDay }[state.view]; f();
@@ -280,8 +287,8 @@ function renderSection() {
   const c = counts(s.lines);
   $('view').innerHTML = `<button class="back" id="back">← All sections</button>
     <div class="page-head"><div><div class="sub-eyebrow">${esc(s.key)}</div><h2>${esc(s.name)}</h2><div class="muted">${s.lines.length} lines: ${c.ready} ready, ${c.partial} partly, ${c.missing} missing</div></div></div>
-    <div class="section"><table class="reg"><thead><tr><th>Ref</th><th>What the inspector asks for</th><th>Status</th><th>Owner</th><th>Policies</th><th>Evidence</th><th>Next due</th></tr></thead><tbody>
-    ${s.lines.map((l) => `<tr class="click" data-ref="${esc(l.ref)}"><td><b>${esc(l.ref)}</b></td><td>${esc(l.question)}</td><td>${badge(l.status)}</td><td>${esc(l.owner || '—')}</td><td>${(l.policies || []).length}</td><td>${evidenceOf(l.ref).length + (l.live || []).length}</td><td>${esc(l.nextDue || '—')}</td></tr>`).join('')}
+    <div class="section"><table class="reg"><thead><tr><th>Ref</th><th>What the inspector asks for</th><th>Status</th><th>Still needed</th><th>Owner</th><th>Evidence</th><th>Next due</th></tr></thead><tbody>
+    ${s.lines.map((l) => { const n = neededList(l); return `<tr class="click" data-ref="${esc(l.ref)}"><td><b>${esc(l.ref)}</b></td><td>${esc(l.question)}</td><td>${badge(l.status)}</td><td class="todo-cell">${n.length ? esc(n[0]) + (n.length > 1 ? ` <b>(+${n.length - 1} more)</b>` : '') : (l.status === 'ready' ? '—' : 'Not listed yet')}</td><td>${esc(l.owner || '—')}</td><td>${evidenceOf(l.ref).length + (l.live || []).length}</td><td>${esc(l.nextDue || '—')}</td></tr>`; }).join('')}
     </tbody></table></div>`;
   $('back').addEventListener('click', () => go('home'));
   $('view').querySelectorAll('tr.click').forEach((r) => r.addEventListener('click', () => go('line', { ref: r.dataset.ref })));
@@ -297,6 +304,7 @@ function renderLine() {
   $('view').innerHTML = `<button class="back" id="back">← ${esc(l.sectionName)}</button>
     <div class="page-head"><div><div class="sub-eyebrow">${esc(l.ref)} · ${esc(l.sectionName)} · ${esc(l.cycle || '')} cycle</div><div class="q">${esc(l.question)}</div></div><div>${badge(l.status)}</div></div>
     ${l.hold ? `<div class="hold"><b>Held back:</b> ${esc(l.hold)}</div>` : ''}
+    ${neededBox(l)}
     <div class="section"><h3>The standard</h3><div class="box">${esc(l.standard || 'No standard listed.')}</div></div>
     <div class="section"><h3>Policies that answer it</h3>${polRows}</div>
     <div class="section"><h3>Forms for those policies</h3>${formRows}</div>
@@ -315,8 +323,8 @@ function renderDay() {
   const secs = sectionsList();
   $('view').innerHTML = `<button class="back" id="back">← All sections</button>
     <div class="page-head"><div><h2>Inspection-day view</h2><div class="muted">All lines on one page. Use Print to take it to the inspector.</div></div><button class="btn solid" id="print">Print</button></div>
-    ${secs.map((s) => `<div class="daysec"><h3>${esc(s.key)}: ${esc(s.name)}</h3><table class="reg"><thead><tr><th>Ref</th><th>Question</th><th>Status</th><th>Policies</th><th>Evidence</th></tr></thead><tbody>
-      ${s.lines.map((l) => `<tr><td><b>${esc(l.ref)}</b></td><td>${esc(l.question)}</td><td>${esc(STAT[l.status] || l.status)}</td><td>${(l.policies || []).map((p) => esc(p.code)).join(', ')}</td><td>${[...evidenceOf(l.ref).map((d) => esc(d.title)), ...(l.live || []).map((x) => esc(x.title))].join('; ') || '—'}</td></tr>`).join('')}
+    ${secs.map((s) => `<div class="daysec"><h3>${esc(s.key)}: ${esc(s.name)}</h3><table class="reg"><thead><tr><th>Ref</th><th>Question</th><th>Status</th><th>Policies</th><th>Evidence</th><th>Still needed</th></tr></thead><tbody>
+      ${s.lines.map((l) => `<tr><td><b>${esc(l.ref)}</b></td><td>${esc(l.question)}</td><td>${esc(STAT[l.status] || l.status)}</td><td>${(l.policies || []).map((p) => esc(p.code)).join(', ')}</td><td>${[...evidenceOf(l.ref).map((d) => esc(d.title)), ...(l.live || []).map((x) => esc(x.title))].join('; ') || '—'}</td><td>${neededList(l).map(esc).join('; ') || '—'}</td></tr>`).join('')}
     </tbody></table></div>`).join('')}`;
   $('back').addEventListener('click', () => go('home'));
   $('print').addEventListener('click', () => window.print());
@@ -333,11 +341,12 @@ function lineModal(l) {
     <div class="field"><label>Owner (who keeps this line up to date)</label><input type="text" id="fOwner" value="${esc(l.owner || '')}"></div>
     <div class="field"><label>Last checked</label><input type="date" id="fChecked" value="${esc(l.lastChecked || today())}"></div>
     <div class="field"><label>Next due</label><input type="date" id="fDue" value="${esc(l.nextDue || '')}"></div>
+    <div class="field"><label>What is still needed (one item per line; leave empty when nothing is needed)</label><textarea id="fNeeded">${esc(neededList(l).join('\n'))}</textarea></div>
     <div class="field"><label>Note</label><textarea id="fNote">${esc(l.note || '')}</textarea></div>
     <div id="modalError"></div><div class="modal-actions"><button class="btn" id="mCancel">Cancel</button><button class="btn solid" id="mSave">Save</button></div>`);
   $('mCancel').addEventListener('click', closeModal);
   $('mSave').addEventListener('click', async () => {
-    const upd = { status: $('fStatus').value, owner: $('fOwner').value.trim(), lastChecked: $('fChecked').value, nextDue: $('fDue').value, note: $('fNote').value.trim(), updatedBy: me.uid, updatedAt: serverTimestamp() };
+    const upd = { status: $('fStatus').value, owner: $('fOwner').value.trim(), lastChecked: $('fChecked').value, nextDue: $('fDue').value, note: $('fNote').value.trim(), needed: $('fNeeded').value.split('\n').map((x) => x.trim()).filter(Boolean), updatedBy: me.uid, updatedAt: serverTimestamp() };
     try { await updateDoc(doc(db, 'insp_lines', l.ref), upd); await audit(`Updated ${l.ref}`, { status: upd.status, owner: upd.owner }); Object.assign(l, upd); closeModal(); toast('Saved'); render(); }
     catch (e) { console.error(e); $('modalError').textContent = 'Could not save: ' + (e.code || e.message); }
   });

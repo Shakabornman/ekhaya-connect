@@ -1080,6 +1080,19 @@ body {
           </div>
         </div>
 
+        <div class="info-card" id="inspection-card" style="display:none">
+          <div class="info-card-head">
+            <span style="font-size:16px">🔎</span>
+            <h3>Inspection Tool</h3>
+          </div>
+          <div class="info-card-body">
+            <a class="info-item" href="inspection.html" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">
+              <span class="item-icon">📋</span>
+              <div><div>Annexure E inspection tool</div><div class="item-sub">What the inspector asks, the policies and the evidence</div></div>
+            </a>
+          </div>
+        </div>
+
         <div class="info-card">
           <div class="info-card-head">
             <span style="font-size:16px">🗓</span>
@@ -1496,6 +1509,11 @@ function buildToolGrids(isExecutive) {
     // EC-057: HR sees who has access and can ask for it; the executive has the same page under Administration
     if (!accessLevels.includes('executive')) hrTools.push({ icon:'🔑', color:'#E6F4EE', name:'Connect Access', desc:'Who can sign in; ask for access', url:'access.html' });
     renderTools('hr-tools', hrTools);
+  }
+
+  // Inspection Tool (EC-061): executive, hr and inspection tiers
+  if (accessLevels.includes('executive') || accessLevels.includes('hr') || accessLevels.includes('inspection')) {
+    const ic = document.getElementById('inspection-card'); if (ic) ic.style.display = '';
   }
 
   // OHSC Compliance — Executive, or the dedicated ohsc-support / ohsc-kitchen

@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Inspection Tool — Hospital at Ekhaya</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0F2A43; --ink-soft: #4A5C70; --paper: #F7F6F2; --paper-line: #E3DFD4;
+    --gold: #B8912F; --gold-soft: #F1E7CD; --green: #1E6F4C; --green-soft: #E4F2EA;
+    --amber: #9A6B12; --amber-soft: #FBEFD8; --gray: #6B7280; --gray-soft: #EDEDED;
+    --danger: #A6303A; --danger-soft: #F8E4E6; --blue: #1E5F8F; --blue-soft: #E8F1F8; --radius: 3px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: 'Inter', sans-serif; font-size: 14px; }
+  h1, h2, h3, .display { font-family: 'Fraunces', serif; font-weight: 600; letter-spacing: -0.01em; }
+
+  #authScreen { min-height: 100vh; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 18px; }
+  .seal { width: 56px; height: 56px; border-radius: 50%; border: 2px solid var(--gold); display: flex; align-items: center; justify-content: center; font-family: 'Fraunces', serif; font-size: 22px; color: var(--gold); }
+  .auth-card { background: #fff; border: 1px solid var(--paper-line); padding: 40px; width: 340px; max-width: 92vw; text-align: center; }
+  .auth-card h1 { font-size: 20px; margin: 12px 0 4px; }
+  .auth-card p { color: var(--ink-soft); margin: 0 0 20px; font-size: 13px; }
+  .auth-card input { width: 100%; padding: 10px 12px; margin-bottom: 10px; border: 1px solid var(--paper-line); border-radius: var(--radius); font-family: inherit; font-size: 14px; }
+  .auth-card button { width: 100%; padding: 10px 12px; background: var(--ink); color: #fff; border: none; border-radius: var(--radius); font-weight: 600; font-size: 13px; cursor: pointer; }
+  #authError { color: var(--danger); font-size: 12px; min-height: 16px; margin-top: 6px; }
+
+  #app { display: none; }
+  header.top { background: var(--ink); color: #fff; padding: 22px 36px; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+  header.top .brand-eyebrow { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold-soft); opacity: 0.85; }
+  header.top h1 { color: #fff; font-size: 24px; margin: 2px 0 0; }
+  header.top .who { font-size: 12px; color: #c7d2df; text-align: right; }
+  header.top .who button { background: none; border: 1px solid #3c5a76; color: #dce6ef; padding: 4px 10px; border-radius: var(--radius); font-size: 11px; margin-top: 6px; cursor: pointer; }
+  main { padding: 28px 36px 60px; max-width: 1180px; margin: 0 auto; }
+  .note { background: var(--blue-soft); border: 1px solid #c9dcea; color: #234e6e; padding: 10px 14px; border-radius: var(--radius); font-size: 12px; margin-bottom: 18px; }
+
+  .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
+  .toolbar-left { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .toolbar input[type="search"], .toolbar select { padding: 9px 12px; border: 1px solid var(--paper-line); border-radius: var(--radius); font-family: inherit; font-size: 13px; background: #fff; }
+  .toolbar input[type="search"] { width: 260px; max-width: 100%; }
+  .btn { padding: 9px 16px; border-radius: var(--radius); border: 1px solid var(--ink); background: #fff; color: var(--ink); font-weight: 600; font-size: 13px; cursor: pointer; font-family: inherit; }
+  .btn.solid { background: var(--ink); color: #fff; }
+  .btn.solid:hover { background: #16385a; }
+  .btn:hover { background: var(--gray-soft); }
+  .btn.small { padding: 5px 10px; font-size: 12px; }
+  .btn.ghost { border-color: var(--paper-line); color: var(--ink-soft); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+  .card { background: #fff; border: 1px solid var(--paper-line); border-top: 3px solid var(--gold); padding: 18px 20px; cursor: pointer; }
+  .card:hover { box-shadow: 0 2px 10px rgba(15,42,67,0.08); }
+  .card h3 { margin: 0 0 6px; font-size: 17px; }
+  .card .meta { color: var(--ink-soft); font-size: 12px; margin-top: 6px; }
+  .card .chair { margin-top: 10px; font-size: 13px; }
+  .card .chair b { font-weight: 600; }
+  .badge { display: inline-block; font-size: 11px; padding: 3px 9px; border-radius: 20px; font-weight: 600; white-space: nowrap; }
+  .badge.active { background: var(--green-soft); color: var(--green); }
+  .badge.dormant { background: var(--amber-soft); color: var(--amber); }
+  .badge.dissolved { background: var(--gray-soft); color: var(--gray); }
+  .badge.vacant { background: var(--danger-soft); color: var(--danger); }
+  .badge.flag { background: var(--amber-soft); color: var(--amber); }
+  .badge.sup { background: var(--gray-soft); color: var(--gray); }
+  .empty { text-align: center; padding: 48px 24px; color: var(--ink-soft); background: #fff; border: 1px solid var(--paper-line); }
+
+  .back { background: none; border: none; color: var(--blue); cursor: pointer; font-size: 13px; padding: 0; margin-bottom: 14px; font-family: inherit; }
+  .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .page-head h2 { margin: 0 0 6px; font-size: 26px; }
+  .section { background: #fff; border: 1px solid var(--paper-line); padding: 20px 22px; margin-bottom: 18px; }
+  .section h3 { margin: 0 0 12px; font-size: 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .kv { display: grid; grid-template-columns: 180px 1fr; gap: 8px 16px; font-size: 13px; }
+  .kv dt { color: var(--ink-soft); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; padding-top: 2px; }
+  .kv dd { margin: 0; }
+  ul.plain { margin: 0; padding-left: 18px; }
+  table.reg { width: 100%; border-collapse: collapse; }
+  table.reg th { text-align: left; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); padding: 10px 12px; border-bottom: 2px solid var(--ink); }
+  table.reg td { padding: 11px 12px; border-bottom: 1px solid var(--paper-line); vertical-align: middle; }
+  .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 12px; border-bottom: 1px solid var(--paper-line); flex-wrap: wrap; }
+  .tab { padding: 8px 14px; font-size: 13px; font-weight: 600; color: var(--ink-soft); background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-family: inherit; }
+  .tab.active { color: var(--ink); border-bottom-color: var(--gold); }
+  .muted { color: var(--ink-soft); font-size: 12px; }
+
+  .overlay { display: none; position: fixed; inset: 0; background: rgba(15,42,67,0.45); align-items: center; justify-content: center; z-index: 50; padding: 20px; }
+  .overlay.open { display: flex; }
+  .modal { background: #fff; width: 560px; max-width: 94vw; max-height: 90vh; overflow-y: auto; border-radius: 4px; padding: 26px 28px; }
+  .modal h2 { font-size: 19px; margin: 0 0 4px; }
+  .modal .sub { color: var(--ink-soft); font-size: 12px; margin-bottom: 16px; }
+  .field { margin-bottom: 13px; }
+  .field label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-soft); margin-bottom: 5px; }
+  .field input[type=text], .field input[type=date], .field input[type=file], .field select, .field textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--paper-line); border-radius: 3px; font-family: inherit; font-size: 13px; }
+  .field textarea { min-height: 80px; resize: vertical; }
+  .field .help { font-size: 11px; color: var(--ink-soft); margin-top: 4px; }
+  .field .checks { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+  .field .checks label { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--ink); display: flex; gap: 5px; align-items: center; margin: 0; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+  #modalError { color: var(--danger); font-size: 12px; min-height: 16px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 4px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 80; max-width: 90vw; }
+  .toast.show { opacity: 1; }
+  .toast.error { background: var(--danger); }
+  @media (max-width: 720px) { main { padding: 18px 14px 50px; } header.top { padding: 16px; } .kv { grid-template-columns: 1fr; } }
+
+  .tabs { margin-bottom: 18px; }
+  .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .stat { background: #fff; border: 1px solid var(--paper-line); padding: 14px 16px; }
+  .stat b { display: block; font-size: 26px; font-family: 'Fraunces', serif; }
+  .stat span { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-soft); }
+  .badge.found { background: var(--green-soft); color: var(--green); }
+  .badge.reconstruct { background: var(--amber-soft); color: var(--amber); }
+  .badge.locate { background: var(--blue-soft); color: var(--blue); }
+  .badge.gap { background: var(--danger-soft); color: var(--danger); }
+  .badge.na { background: var(--gray-soft); color: var(--gray); }
+  .badge.ready { background: var(--green-soft); color: var(--green); }
+  .badge.partial { background: var(--amber-soft); color: var(--amber); }
+  .badge.notready { background: var(--danger-soft); color: var(--danger); }
+  .badge.original { background: var(--green-soft); color: var(--green); }
+  .badge.copy { background: var(--blue-soft); color: var(--blue); }
+  .badge.reconstructed { background: var(--amber-soft); color: var(--amber); }
+  .seg { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--gray-soft); min-width: 120px; }
+  .seg i { display: block; height: 100%; }
+  .layout { display: grid; grid-template-columns: 250px 1fr; gap: 18px; align-items: start; }
+  .side { background: #fff; border: 1px solid var(--paper-line); }
+  .side button { display: flex; justify-content: space-between; width: 100%; text-align: left; padding: 10px 14px; background: none; border: none; border-bottom: 1px solid var(--paper-line); cursor: pointer; font-family: inherit; font-size: 13px; color: var(--ink); }
+  .side button.active { background: var(--gold-soft); font-weight: 600; }
+  .req { border-bottom: 1px solid var(--paper-line); padding: 14px 0; }
+  .req:last-child { border-bottom: none; }
+  .req h4 { margin: 0 0 4px; font-size: 14px; }
+  .req .inc { color: var(--ink-soft); font-size: 12px; margin-bottom: 8px; }
+  .req .top { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .docline { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 6px 0; font-size: 13px; border-top: 1px dashed var(--paper-line); flex-wrap: wrap; }
+  .grid-insp { border-collapse: collapse; width: 100%; font-size: 12px; }
+  .grid-insp th, .grid-insp td { border: 1px solid var(--paper-line); padding: 8px 6px; text-align: center; }
+  .grid-insp th:first-child, .grid-insp td:first-child { text-align: left; font-weight: 600; white-space: nowrap; }
+  .grid-insp td.has { background: var(--green-soft); color: var(--green); font-weight: 700; }
+  .grid-insp td.no { background: var(--danger-soft); color: var(--danger); }
+  @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } }
+
+  .sub-eyebrow { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); }
+  .q { font-size: 17px; font-family: 'Fraunces', serif; margin: 4px 0 10px; line-height: 1.35; }
+  .box { background: var(--paper); border: 1px solid var(--paper-line); padding: 10px 14px; font-size: 13px; margin-bottom: 8px; line-height: 1.5; }
+  .badge.missing { background: var(--danger-soft); color: var(--danger); }
+  table.reg tr.click { cursor: pointer; } table.reg tr.click:hover { background: var(--paper); }
+  .item { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px dashed var(--paper-line); font-size: 13px; flex-wrap: wrap; }
+  .item:last-child { border-bottom: none; }
+  .hold { background: var(--amber-soft); border: 1px solid #ecd5a4; color: #6b4a0a; padding: 10px 14px; font-size: 13px; margin-bottom: 14px; }
+  .daysec { margin-bottom: 26px; page-break-inside: avoid; }
+  @media print { header.top, .toolbar, .tabs, .back, .btn, .overlay, .toast, .noprint { display: none !important; } body { background: #fff; } main { padding: 0; max-width: none; } .section { border: none; padding: 0; } table.reg th, table.reg td { padding: 6px 8px; font-size: 11px; } }
+</style>
+</head>
+<body>
+<div id="authScreen">
+  <div class="seal">HAE</div>
+  <div class="auth-card">
+    <h1>Inspection Tool</h1>
+    <p>Hospital at Ekhaya — sign in with your Ekhaya Connect account</p>
+    <input type="email" id="loginEmail" placeholder="Email" autocomplete="username" />
+    <input type="password" id="loginPassword" placeholder="Password" autocomplete="current-password" />
+    <button id="loginBtn">Sign in</button>
+    <div id="authError"></div>
+  </div>
+</div>
+
+<div id="app">
+  <header class="top">
+    <div>
+      <div class="brand-eyebrow">Hospital at Ekhaya — DoH licensing inspection</div>
+      <h1>Inspection Tool</h1>
+    </div>
+    <div class="who"><div id="whoName">—</div><button id="signOutBtn">Sign out</button></div>
+  </header>
+  <main>
+    <div id="denied" class="empty" style="display:none"><h3>Access needed</h3><p>This tool is limited to people the COO has given inspection access. Ask the COO if you need it.</p></div>
+    <div id="content" style="display:none"><div id="view"></div></div>
+  </main>
+</div>
+
+<div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast"></div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, updateDoc, collection, addDoc, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBla6UBluNcWVKPSU8U30IuTSubLb7R2Kc",
+  authDomain: "hae-vuma-92fca.firebaseapp.com",
+  projectId: "hae-vuma-92fca",
+  storageBucket: "hae-vuma-92fca.firebasestorage.app",
+  messagingSenderId: "1052424261313",
+  appId: "1:1052424261313:web:a4bebe68d6f9ba14fa0e40",
+};
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app); const db = getFirestore(app); const storage = getStorage(app);
+
+const STAT = { ready: 'Ready', partial: 'Partly ready', missing: 'Missing', na: 'Not applicable' };
+const KINDS = { original: 'Original', copy: 'Copy of the original', reconstructed: 'Reconstructed record' };
+let me = null, lines = [], docs = [], pp = [];
+let state = { view: 'home', section: null, ref: null, q: '' };
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const today = () => new Date().toISOString().slice(0, 10);
+function toast(msg, type) { const t = $('toast'); t.textContent = msg; t.className = 'toast show' + (type === 'error' ? ' error' : ''); clearTimeout(toast._t); toast._t = setTimeout(() => { t.className = 'toast'; }, 3500); }
+
+// ---------- Auth ----------
+$('loginBtn').addEventListener('click', async () => {
+  $('authError').textContent = '';
+  try { await signInWithEmailAndPassword(auth, $('loginEmail').value.trim(), $('loginPassword').value); }
+  catch (e) { console.error('Sign-in error:', e); $('authError').textContent = 'Sign-in failed: ' + (e.code || e.message || 'unknown error'); }
+});
+$('signOutBtn').addEventListener('click', () => signOut(auth));
+onAuthStateChanged(auth, async (user) => {
+  if (!user) { me = null; $('authScreen').style.display = 'flex'; $('app').style.display = 'none'; return; }
+  let levels = [];
+  try { const s = await getDoc(doc(db, 'access_control', user.uid)); levels = s.exists() ? (s.data().accessLevels || []) : []; } catch (e) { console.warn('access_control read failed', e); }
+  me = { uid: user.uid, email: user.email, displayName: user.displayName || user.email, levels, isExec: levels.includes('executive'), ok: levels.some((l) => ['executive', 'hr', 'inspection'].includes(l)) };
+  $('authScreen').style.display = 'none'; $('app').style.display = 'block'; $('whoName').textContent = me.displayName;
+  if (!me.ok) { $('denied').style.display = 'block'; $('content').style.display = 'none'; return; }
+  $('denied').style.display = 'none'; $('content').style.display = 'block';
+  await loadAll(); render();
+});
+
+// ---------- Data ----------
+async function loadAll() {
+  try {
+    const [l, d] = await Promise.all([getDocs(collection(db, 'insp_lines')), getDocs(collection(db, 'insp_documents'))]);
+    lines = l.docs.map((x) => ({ id: x.id, ...x.data() })).sort((a, b) => (a.sectionOrder || 9) - (b.sectionOrder || 9) || (a.order || 0) - (b.order || 0));
+    docs = d.docs.map((x) => ({ id: x.id, ...x.data() }));
+  } catch (e) { console.error(e); toast('Could not load: ' + (e.code || e.message), 'error'); }
+  try { pp = (await getDocs(collection(db, 'pp_documents'))).docs.map((x) => ({ id: x.id, ...x.data() })); } catch (e) { console.warn('policies not loaded', e); pp = []; }
+}
+async function audit(action, detail) {
+  try { await addDoc(collection(db, 'insp_audit'), { action, detail: detail ?? null, by: me.uid, byName: me.displayName, at: serverTimestamp() }); } catch (e) { console.warn('audit failed', e); }
+}
+const byRef = (ref_) => lines.find((l) => l.ref === ref_);
+const evidenceOf = (ref_) => docs.filter((d) => d.ref === ref_ && d.status === 'current');
+const sectionsList = () => { const m = new Map(); lines.forEach((l) => { if (!m.has(l.section)) m.set(l.section, { key: l.section, name: l.sectionName, lines: [] }); m.get(l.section).lines.push(l); }); return [...m.values()]; };
+const findPP = (code) => pp.find((p) => (p.docNumber || '').toUpperCase().startsWith(code.toUpperCase()));
+const counts = (ls) => { const c = { ready: 0, partial: 0, missing: 0, na: 0 }; ls.forEach((l) => { c[l.status] = (c[l.status] || 0) + 1; }); return c; };
+const bar = (c, n) => `<div class="seg" title="${c.ready} ready, ${c.partial} partly, ${c.missing} missing">${[['ready', 'var(--green)'], ['partial', 'var(--amber)'], ['missing', 'var(--danger)'], ['na', 'var(--gray)']].map(([k, col]) => c[k] ? `<i style="width:${(c[k] / n) * 100}%;background:${col}"></i>` : '').join('')}</div>`;
+const badge = (s) => `<span class="badge ${s === 'ready' ? 'ready' : s === 'partial' ? 'partial' : s === 'missing' ? 'missing' : 'na'}">${STAT[s] || s}</span>`;
+async function openFile(path) { try { window.open(await getDownloadURL(ref(storage, path)), '_blank'); } catch (e) { console.error(e); toast('Could not open this file. Tell the COO.', 'error'); } }
+async function openPolicy(code, kindLabel) {
+  const p = findPP(code);
+  if (!p || !p.storagePath) { toast(`${code}: not found in the policy library yet`, 'error'); return; }
+  await openFile(p.storagePath);
+}
+
+// ---------- Rendering ----------
+function render() {
+  const f = { home: renderHome, section: renderSection, line: renderLine, day: renderDay }[state.view]; f();
+  window.scrollTo(0, 0);
+}
+function go(view, extra = {}) { state = { ...state, view, ...extra }; render(); }
+
+function renderHome() {
+  const secs = sectionsList(); const all = counts(lines);
+  const q = state.q.trim().toLowerCase();
+  const hits = q ? lines.filter((l) => `${l.ref} ${l.question} ${l.standard} ${(l.policies || []).map((p) => p.code + ' ' + p.title).join(' ')}`.toLowerCase().includes(q)) : [];
+  $('view').innerHTML = `
+    <div class="note">Pilot: Governance, Communication and PRO, and Complaints and Adverse Events (19 lines, 2026 cycle). Each line shows what the inspector asks, the policies that answer it, and the evidence filed. Policies open from the policy library; they are never copied here.</div>
+    <div class="stat-row">
+      <div class="stat"><b>${lines.length}</b><span>Lines</span></div>
+      <div class="stat"><b style="color:var(--green)">${all.ready}</b><span>Ready</span></div>
+      <div class="stat"><b style="color:var(--amber)">${all.partial}</b><span>Partly ready</span></div>
+      <div class="stat"><b style="color:var(--danger)">${all.missing}</b><span>Missing</span></div>
+    </div>
+    <div class="toolbar"><div class="toolbar-left"><input type="search" id="q" placeholder="Search a line, question or policy code" value="${esc(state.q)}"></div>
+      <button class="btn" id="dayBtn">Inspection-day view</button></div>
+    ${q ? `<div class="section"><h3>${hits.length} line${hits.length === 1 ? '' : 's'} found</h3>${hits.map((l) => `<div class="item"><span><b>${esc(l.ref)}</b> ${esc(l.question)}</span><span>${badge(l.status)} <button class="btn small" data-ref="${esc(l.ref)}">Open</button></span></div>`).join('') || '<p class="muted">Nothing found.</p>'}</div>` : ''}
+    <div class="grid">${secs.map((s) => { const c = counts(s.lines); return `<div class="card" data-sec="${esc(s.key)}"><div class="sub-eyebrow">${esc(s.key)}</div><h3>${esc(s.name)}</h3>${bar(c, s.lines.length)}<div class="meta">${s.lines.length} lines: ${c.ready} ready, ${c.partial} partly, ${c.missing} missing</div></div>`; }).join('')}</div>`;
+  $('q').addEventListener('input', (e) => { state.q = e.target.value; const pos = e.target.selectionStart; renderHome(); const n = $('q'); n.focus(); n.setSelectionRange(pos, pos); });
+  $('dayBtn').addEventListener('click', () => go('day'));
+  $('view').querySelectorAll('.card').forEach((c) => c.addEventListener('click', () => go('section', { section: c.dataset.sec })));
+  $('view').querySelectorAll('button[data-ref]').forEach((b) => b.addEventListener('click', () => go('line', { ref: b.dataset.ref })));
+}
+
+function renderSection() {
+  const s = sectionsList().find((x) => x.key === state.section); if (!s) return go('home');
+  const c = counts(s.lines);
+  $('view').innerHTML = `<button class="back" id="back">← All sections</button>
+    <div class="page-head"><div><div class="sub-eyebrow">${esc(s.key)}</div><h2>${esc(s.name)}</h2><div class="muted">${s.lines.length} lines: ${c.ready} ready, ${c.partial} partly, ${c.missing} missing</div></div></div>
+    <div class="section"><table class="reg"><thead><tr><th>Ref</th><th>What the inspector asks for</th><th>Status</th><th>Owner</th><th>Policies</th><th>Evidence</th><th>Next due</th></tr></thead><tbody>
+    ${s.lines.map((l) => `<tr class="click" data-ref="${esc(l.ref)}"><td><b>${esc(l.ref)}</b></td><td>${esc(l.question)}</td><td>${badge(l.status)}</td><td>${esc(l.owner || '—')}</td><td>${(l.policies || []).length}</td><td>${evidenceOf(l.ref).length + (l.live || []).length}</td><td>${esc(l.nextDue || '—')}</td></tr>`).join('')}
+    </tbody></table></div>`;
+  $('back').addEventListener('click', () => go('home'));
+  $('view').querySelectorAll('tr.click').forEach((r) => r.addEventListener('click', () => go('line', { ref: r.dataset.ref })));
+}
+
+function renderLine() {
+  const l = byRef(state.ref); if (!l) return go('home');
+  const ev = evidenceOf(l.ref); const old = docs.filter((d) => d.ref === l.ref && d.status === 'superseded');
+  const polRows = (l.policies || []).map((p) => { const f = findPP(p.code); return `<div class="item"><span><b>${esc(p.code)}</b> ${esc(p.title)}</span>${f && f.storagePath ? `<button class="btn small" data-pol="${esc(p.code)}">Open policy</button>` : '<span class="muted">not in the library yet</span>'}</div>`; }).join('') || '<p class="muted">No policy mapped.</p>';
+  const formRows = (l.forms || []).map((c) => { const f = findPP(c); return `<div class="item"><span><b>${esc(c)}</b> ${esc(f ? f.title : '')}</span>${f && f.storagePath ? `<button class="btn small" data-pol="${esc(c)}">Open form</button>` : '<span class="muted">not in the library</span>'}</div>`; }).join('') || '<p class="muted">No forms mapped.</p>';
+  const liveRows = (l.live || []).map((x) => `<div class="item"><span>${esc(x.title)} <span class="badge copy">live page</span></span><a class="btn small" href="${esc(x.url)}" target="_blank">Open</a></div>`).join('');
+  const evRows = ev.map((d) => `<div class="item"><span>${esc(d.title)} <span class="badge ${d.kind}">${KINDS[d.kind] || d.kind}</span> <span class="muted">${esc(d.docDate || '')} · filed ${esc(d.filedOn || '')} by ${esc(d.uploadedByName || '')}</span></span><span class="row-actions"><button class="btn small" data-file="${esc(d.storagePath)}">Open</button><button class="btn small ghost" data-sup="${esc(d.id)}">Replace</button></span></div>`).join('');
+  $('view').innerHTML = `<button class="back" id="back">← ${esc(l.sectionName)}</button>
+    <div class="page-head"><div><div class="sub-eyebrow">${esc(l.ref)} · ${esc(l.sectionName)} · ${esc(l.cycle || '')} cycle</div><div class="q">${esc(l.question)}</div></div><div>${badge(l.status)}</div></div>
+    ${l.hold ? `<div class="hold"><b>Held back:</b> ${esc(l.hold)}</div>` : ''}
+    <div class="section"><h3>The standard</h3><div class="box">${esc(l.standard || 'No standard listed.')}</div></div>
+    <div class="section"><h3>Policies that answer it</h3>${polRows}</div>
+    <div class="section"><h3>Forms for those policies</h3>${formRows}</div>
+    <div class="section"><h3>Evidence filed <button class="btn solid small" id="addEv">Add evidence</button></h3>${liveRows}${evRows || (liveRows ? '' : '<p class="muted">No evidence filed yet.</p>')}${old.length ? `<p class="muted" style="margin-top:10px">${old.length} earlier version${old.length > 1 ? 's' : ''} kept (replaced).</p>` : ''}</div>
+    <div class="section"><h3>Status and owner <button class="btn small" id="editLine">Update</button></h3>
+      <dl class="kv"><dt>Status</dt><dd>${badge(l.status)}</dd><dt>Owner</dt><dd>${esc(l.owner || 'Not set')}</dd><dt>Last checked</dt><dd>${esc(l.lastChecked || '—')}</dd><dt>Next due</dt><dd>${esc(l.nextDue || '—')}</dd><dt>Note</dt><dd>${esc(l.note || '—')}</dd></dl></div>`;
+  $('back').addEventListener('click', () => go('section', { section: l.section }));
+  $('view').querySelectorAll('button[data-pol]').forEach((b) => b.addEventListener('click', () => openPolicy(b.dataset.pol)));
+  $('view').querySelectorAll('button[data-file]').forEach((b) => b.addEventListener('click', () => openFile(b.dataset.file)));
+  $('view').querySelectorAll('button[data-sup]').forEach((b) => b.addEventListener('click', () => replaceModal(l, b.dataset.sup)));
+  $('addEv').addEventListener('click', () => evidenceModal(l));
+  $('editLine').addEventListener('click', () => lineModal(l));
+}
+
+function renderDay() {
+  const secs = sectionsList();
+  $('view').innerHTML = `<button class="back" id="back">← All sections</button>
+    <div class="page-head"><div><h2>Inspection-day view</h2><div class="muted">All lines on one page. Use Print to take it to the inspector.</div></div><button class="btn solid" id="print">Print</button></div>
+    ${secs.map((s) => `<div class="daysec"><h3>${esc(s.key)}: ${esc(s.name)}</h3><table class="reg"><thead><tr><th>Ref</th><th>Question</th><th>Status</th><th>Policies</th><th>Evidence</th></tr></thead><tbody>
+      ${s.lines.map((l) => `<tr><td><b>${esc(l.ref)}</b></td><td>${esc(l.question)}</td><td>${esc(STAT[l.status] || l.status)}</td><td>${(l.policies || []).map((p) => esc(p.code)).join(', ')}</td><td>${[...evidenceOf(l.ref).map((d) => esc(d.title)), ...(l.live || []).map((x) => esc(x.title))].join('; ') || '—'}</td></tr>`).join('')}
+    </tbody></table></div>`).join('')}`;
+  $('back').addEventListener('click', () => go('home'));
+  $('print').addEventListener('click', () => window.print());
+}
+
+// ---------- Actions ----------
+function openModal(html) { $('modal').innerHTML = html; $('overlay').classList.add('open'); }
+function closeModal() { $('overlay').classList.remove('open'); $('modal').innerHTML = ''; }
+$('overlay').addEventListener('click', (e) => { if (e.target === $('overlay')) closeModal(); });
+
+function lineModal(l) {
+  openModal(`<h2>Update ${esc(l.ref)}</h2><div class="sub">Set the status yourself after checking the evidence.</div>
+    <div class="field"><label>Status</label><select id="fStatus">${Object.entries(STAT).map(([k, v]) => `<option value="${k}" ${l.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+    <div class="field"><label>Owner (who keeps this line up to date)</label><input type="text" id="fOwner" value="${esc(l.owner || '')}"></div>
+    <div class="field"><label>Last checked</label><input type="date" id="fChecked" value="${esc(l.lastChecked || today())}"></div>
+    <div class="field"><label>Next due</label><input type="date" id="fDue" value="${esc(l.nextDue || '')}"></div>
+    <div class="field"><label>Note</label><textarea id="fNote">${esc(l.note || '')}</textarea></div>
+    <div id="modalError"></div><div class="modal-actions"><button class="btn" id="mCancel">Cancel</button><button class="btn solid" id="mSave">Save</button></div>`);
+  $('mCancel').addEventListener('click', closeModal);
+  $('mSave').addEventListener('click', async () => {
+    const upd = { status: $('fStatus').value, owner: $('fOwner').value.trim(), lastChecked: $('fChecked').value, nextDue: $('fDue').value, note: $('fNote').value.trim(), updatedBy: me.uid, updatedAt: serverTimestamp() };
+    try { await updateDoc(doc(db, 'insp_lines', l.ref), upd); await audit(`Updated ${l.ref}`, { status: upd.status, owner: upd.owner }); Object.assign(l, upd); closeModal(); toast('Saved'); render(); }
+    catch (e) { console.error(e); $('modalError').textContent = 'Could not save: ' + (e.code || e.message); }
+  });
+}
+
+function evidenceModal(l, replaceId) {
+  openModal(`<h2>${replaceId ? 'Replace evidence' : 'Add evidence'} for ${esc(l.ref)}</h2><div class="sub">No patient names or patient details in any file. The earlier version is kept, never deleted.</div>
+    <div class="field"><label>File (PDF, photo or scan, up to 25 MB)</label><input type="file" id="fFile" accept=".pdf,image/*"></div>
+    <div class="field"><label>Title</label><input type="text" id="fTitle" placeholder="e.g. Minutes of the integrated governance meeting"></div>
+    <div class="field"><label>Date of the document</label><input type="date" id="fDate"></div>
+    <div class="field"><label>Kind</label><select id="fKind"><option value="original">Original</option><option value="copy">Copy of the original</option><option value="reconstructed">Reconstructed record</option></select></div>
+    <div id="modalError"></div><div class="modal-actions"><button class="btn" id="mCancel">Cancel</button><button class="btn solid" id="mSave">File it</button></div>`);
+  $('mCancel').addEventListener('click', closeModal);
+  $('mSave').addEventListener('click', async () => {
+    const file = $('fFile').files[0], title = $('fTitle').value.trim();
+    if (!file) { $('modalError').textContent = 'Choose a file.'; return; }
+    if (!title) { $('modalError').textContent = 'Give the document a title.'; return; }
+    if (file.size >= 25 * 1024 * 1024) { $('modalError').textContent = 'The file is over 25 MB.'; return; }
+    $('mSave').disabled = true; $('modalError').textContent = 'Uploading…';
+    try {
+      const safe = file.name.replace(/[^A-Za-z0-9._-]+/g, '_'); const path = `inspection/${l.ref}/${Date.now()}_${safe}`;
+      await uploadBytes(ref(storage, path), file, { contentType: file.type || 'application/octet-stream' });
+      const rec = { ref: l.ref, section: l.section, title, kind: $('fKind').value, docDate: $('fDate').value || '', storagePath: path, fileName: file.name, status: 'current', cycle: l.cycle || '', filedOn: today(), uploadedBy: me.uid, uploadedByName: me.displayName, uploadedAt: serverTimestamp() };
+      const added = await addDoc(collection(db, 'insp_documents'), rec);
+      if (replaceId) await updateDoc(doc(db, 'insp_documents', replaceId), { status: 'superseded', supersededBy: added.id, supersededAt: serverTimestamp() });
+      await audit(replaceId ? `Replaced evidence on ${l.ref}` : `Filed evidence on ${l.ref}`, { title });
+      await loadAll(); closeModal(); toast('Filed'); render();
+    } catch (e) { console.error(e); $('mSave').disabled = false; $('modalError').textContent = 'Could not file: ' + (e.code || e.message); }
+  });
+}
+function replaceModal(l, id) { evidenceModal(l, id); }
+</script>
+</body>
+</html>

@@ -84,7 +84,8 @@ const firebaseConfig = {
 };
 const app = initializeApp(firebaseConfig); const auth = getAuth(app); const db = getFirestore(app);
 const GROUP = new URLSearchParams(location.search).get('g') || 'nursing-wards';
-const DEFAULT_NAMES = { 'nursing-wards': 'Medical Wards — Off Duty', 'nursing-psych': 'Psychiatric Ward — Off Duty' };
+const DEFAULT_NAMES = { 'nursing-wards': 'Medical Wards — Off Duty', 'nursing-psych': 'Psychiatric Ward — Off Duty', 'admin': 'Admin Staff — Roster' };
+const IS_ADMIN = GROUP === 'admin';   // EC-064: one 08h00-17h00 shift, Monday to Friday, 8 paid hours (unpaid lunch)
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DOW1 = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const RANKS = ['R/N', 'ST/N', 'ENA', 'HCW'];
@@ -122,6 +123,8 @@ async function load() {
   } catch (e) { console.error(e); $('view').innerHTML = '<div class="note">Could not load the roster: ' + esc(e.code || e.message) + '</div>'; config = null; }
 }
 function defaultConfig() {
+  if (IS_ADMIN) return { name: DEFAULT_NAMES.admin, type: 'manual', people: [], versions: [], editTiers: ['hr'], settings: { weekdaysOn: true },
+    sections: [{ id: 'day', label: 'Admin staff', shift: 'day', onCode: '8/17', offCode: '-', hours: 8 }], createdAt: serverTimestamp(), createdBy: me.email, updatedAt: serverTimestamp(), updatedBy: me.email };
   return { name: DEFAULT_NAMES[GROUP] || 'Nursing Off Duty', type: 'manual', people: [], versions: [], editTiers: ['hr'], settings: {},
     sections: [{ id: 'day', label: 'Day staff', shift: 'day', onCode: '7/19', offCode: 'D', hours: 12 }, { id: 'night', label: 'Night staff', shift: 'night', onCode: '19/7', offCode: 'N', hours: 12 }],
     createdAt: serverTimestamp(), createdBy: me.email, updatedAt: serverTimestamp(), updatedBy: me.email };
@@ -134,7 +137,7 @@ async function ensureEmployees() { if (employees) return employees; try { const 
 
 function render() {
   if (!config) return; const p = period();
-  const hdr = `<div class="printhead"><img src="roster-logo.png" alt="" /><div><h1>${esc(config.name)}</h1><div class="sub">${p ? dm(p.start) + ' to ' + dm(p.end) + ' ' + R.parseISO(p.end).y : ''} · Day 7/19 (D = off) · Night 19/7 (N = off) · 12 hours a shift</div></div></div>`;
+  const hdr = `<div class="printhead"><img src="roster-logo.png" alt="" /><div><h1>${esc(config.name)}</h1><div class="sub">${p ? dm(p.start) + ' to ' + dm(p.end) + ' ' + R.parseISO(p.end).y : ''} · ${IS_ADMIN ? '08h00 to 17h00, Monday to Friday · 8 paid hours a day (unpaid lunch)' : 'Day 7/19 (D = off) · Night 19/7 (N = off) · 12 hours a shift'}</div></div></div>`;
   const opts = periods.map((x) => `<option value="${esc(x.id)}" ${x.id === cur ? 'selected' : ''}>${dm(x.start)} to ${dm(x.end)} ${R.parseISO(x.end).y}${x.status === 'draft' ? ' (draft)' : ''}</option>`).join('');
   const bar = `<div class="bar"><div class="nav">${periods.length ? `<select id="perSel" style="width:auto">${opts}</select>` : ''}${p ? `<span class="pill ${p.status === 'published' ? 'pub' : 'draft'}">${p.status === 'published' ? 'Approved and published' : 'Draft (staff cannot see it yet)'}</span>` : ''}</div>
     <div class="actions"><button class="btn" id="printBtn">Print</button>${me.canEdit ? '<button class="btn" id="newBtn">New roster period</button><button class="btn" id="peopleBtn">People</button>' : ''}${me.canEdit && p ? (p.status === 'draft' ? '<button class="btn solid" id="pubBtn">Approve and publish</button>' : '<button class="btn" id="unpubBtn">Back to draft</button>') : ''}</div></div>`;
@@ -143,7 +146,7 @@ function render() {
   if (!p) main = `<div class="note">${me.canEdit ? 'No roster period yet. Click <b>New roster period</b> to start the next one.' : 'No roster has been published yet.'}</div>`;
   else {
     const days = R.periodDays(p.start, p.end);
-    main = `<div class="note">Green = on duty (7/19 day, 19/7 night). Grey letter = off duty (D day staff, N night staff). Every shift is 12 hours and counts on the date it starts.${me.canEdit ? ' Click a block to switch someone on or off; changes save at once.' : ''}</div>` + sections().map((s) => sectionHtml(s, p, days)).join('') +
+    main = `<div class="note">${IS_ADMIN ? 'Green = on duty (8/17). A dash = off duty. Every shift is 8 paid hours (08h00 to 17h00, unpaid lunch) and counts on the date it starts.' : 'Green = on duty (7/19 day, 19/7 night). Grey letter = off duty (D day staff, N night staff). Every shift is 12 hours and counts on the date it starts.'}${me.canEdit ? ' Click a block to switch someone on or off; changes save at once.' : ''}</div>` + sections().map((s) => sectionHtml(s, p, days)).join('') +
       `<div class="legend"><span><i style="background:var(--green-soft)"></i>On duty</span><span><i style="background:var(--danger-soft)"></i>Cover below the minimum${config.settings && config.settings.minCover ? ' (' + config.settings.minCover + ')' : ' (not set)'}</span><span>Thick line = start of a week (Monday)</span></div><div id="hoursArea"></div>`;
   }
   $('view').innerHTML = hdr + diffNote + bar + main; wire(); if (p) renderHours();
@@ -218,6 +221,7 @@ function newPeriodDialog() {
     if (!start || !end || end < start) return err('Choose a start date and an end date after it.'); if (R.daysBetween(start, end) > 62) return err('A period can be at most 63 days.');
     const cand = { start, end }; const clash = periods.find((p) => R.periodsOverlap(p, cand)); if (clash) return err(`This overlaps the roster period ${dm(clash.start)} to ${dm(clash.end)}.`);
     const n = R.periodLength(cand); let cells = R.emptyCells(config.people || [], n);
+    if (config.settings && config.settings.weekdaysOn) for (const r of config.people || []) { let w = ''; for (let i = 0; i < n; i++) w += R.dowMon0(R.addDays(start, i)) < 5 ? '1' : '0'; cells[r.id] = w; }   // admin: Monday to Friday on
     if ($('npCopy') && $('npCopy').checked && last) { const m = R.periodLength(last); const L = Math.floor(m / 7) * 7 || m; for (const r of config.people || []) { const src = (last.cells || {})[r.id] || ''; let s = ''; for (let i = 0; i < n; i++) { const j = ((R.daysBetween(last.start, R.addDays(start, i)) % L) + L) % L; s += src[j] === '1' ? '1' : '0'; } cells[r.id] = s; } }
     try { const id = `${GROUP}_${start}`; await setDoc(doc(db, 'roster_periods', id), { groupId: GROUP, start, end, status: 'draft', cells, createdAt: serverTimestamp(), createdBy: me.email, updatedAt: serverTimestamp(), updatedBy: me.email }); logAudit('new-period', `${start} to ${end}`); closeModal(); cur = id; await load(); cur = id; render(); toast('Draft created.'); }
     catch (e) { err('Could not create: ' + (e.code || e.message)); }
@@ -227,9 +231,9 @@ async function saveConfig(patch) { const next = { name: config.name, type: confi
 async function peopleDialog() {
   const emps = await ensureEmployees(); const ppl = config.people || []; const min = (config.settings && config.settings.minCover) || '';
   const rowHtml = (r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.rank || '')}</td><td>${esc((sections().find((s) => s.id === r.sectionId) || {}).label || '')}</td><td>${r.active === false ? '<span class="badge ext">Inactive</span>' : ''}</td><td><button class="btn small ghost" data-act="${esc(r.id)}">${r.active === false ? 'Reactivate' : 'Remove from roster'}</button></td></tr>`;
-  openModal(`<h2>People on this roster</h2><div class="sub">Add a nurse from the employee list to the day or night section. The same nurse can be in both sections. Removing keeps past rosters intact.</div>
+  openModal(`<h2>People on this roster</h2><div class="sub">${IS_ADMIN ? 'Add staff from the employee list.' : 'Add a nurse from the employee list to the day or night section. The same nurse can be in both sections.'} Removing keeps past rosters intact.</div>
     <table class="t"><thead><tr><th>Name</th><th>Rank</th><th>Section</th><th></th><th></th></tr></thead><tbody>${ppl.map(rowHtml).join('') || '<tr><td colspan="5" class="muted">No one yet.</td></tr>'}</tbody></table>
-    <h3 style="font-size:15px;margin:16px 0 6px">Add a nurse</h3>
+    <h3 style="font-size:15px;margin:16px 0 6px">Add ${IS_ADMIN ? 'a staff member' : 'a nurse'}</h3>
     <div class="field"><label>Employee</label><select id="apEmp"><option value="">Choose…</option>${emps.map((e) => `<option value="${esc(e.id)}">${esc(e.name)}${e.number ? ' (' + esc(e.number) + ')' : ''}</option>`).join('')}</select></div>
     <div class="field"><label>Rank</label><select id="apRank">${RANKS.map((r) => `<option>${r}</option>`).join('')}</select></div>
     <div class="field"><label>Section</label><select id="apSec">${sections().map((s) => `<option value="${esc(s.id)}">${esc(s.label)}</option>`).join('')}</select></div>
@@ -240,7 +244,7 @@ async function peopleDialog() {
   $('apMinSave').onclick = async () => { const v = parseInt($('apMin').value, 10); const settings = { ...(config.settings || {}) }; if (Number.isFinite(v) && v > 0) settings.minCover = v; else delete settings.minCover; try { await saveConfig({ settings }); config.settings = settings; render(); toast('Saved.'); } catch (e) { $('formError').textContent = 'Could not save: ' + (e.code || e.message); } };
   $('mAdd').onclick = async () => {
     const eid = $('apEmp').value; const sid = $('apSec').value; const rank = $('apRank').value; const emp = emps.find((e) => e.id === eid); if (!emp) return ($('formError').textContent = 'Choose an employee.');
-    if (ppl.find((r) => r.employeeId === eid && r.sectionId === sid)) return ($('formError').textContent = 'That nurse is already in this section.');
+    if (ppl.find((r) => r.employeeId === eid && r.sectionId === sid)) return ($('formError').textContent = (IS_ADMIN ? 'That person is already on this roster.' : 'That nurse is already in this section.'));
     const row = { id: `${eid}:${sid}`, personId: eid, name: emp.name, rank, sectionId: sid, employeeId: eid, active: true };
     try { const next = [...ppl, row]; await saveConfig({ people: next }); config.people = next;
       // add an all-off row to every period, working from the stored copy so nothing a colleague changed is overwritten

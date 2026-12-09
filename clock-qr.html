@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Clock-In QR Code — Hospital at Ekhaya</title>
+<style>
+  :root { --ink:#0F2A43; --ink-soft:#4A5C70; --paper:#F7F6F2; --line:#E3DFD4; --gold:#B8912F; --danger:#A6303A; --danger-soft:#F8E4E6; --amber:#9A6B12; --amber-soft:#FBEFD8; --green:#1E6F4C; --green-soft:#E4F2EA; --radius:3px; }
+  * { box-sizing:border-box; } body { margin:0; background:var(--paper); color:var(--ink); font-family:Inter,Arial,sans-serif; font-size:15px; }
+  h1,h2,h3 { font-family:Georgia,serif; font-weight:600; }
+  #authScreen { min-height:100vh; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:14px; } .auth-card { background:#fff; border:1px solid var(--line); padding:30px; width:340px; max-width:92vw; text-align:center; }
+  .auth-card h1 { font-size:20px; margin:8px 0 4px; } .auth-card p { color:var(--ink-soft); margin:0 0 16px; font-size:13px; } .auth-card input { width:100%; padding:11px 12px; margin-bottom:10px; border:1px solid var(--line); border-radius:var(--radius); font:inherit; }
+  .auth-card button, .btn { padding:11px 16px; background:var(--ink); color:#fff; border:none; border-radius:var(--radius); font-weight:600; font-size:14px; cursor:pointer; font-family:inherit; } .auth-card button { width:100%; } .btn.ghost { background:#fff; color:var(--ink); border:1px solid var(--ink); }
+  #app { display:none; } header.top { background:var(--ink); color:#fff; padding:12px 18px; display:flex; justify-content:space-between; align-items:center; gap:10px; } header.top h1 { color:#fff; font-size:18px; margin:0; } header.top .who { font-size:12px; color:#c7d2df; text-align:right; } header.top button { background:none; border:1px solid #3c5a76; color:#dce6ef; padding:3px 9px; border-radius:3px; font-size:11px; cursor:pointer; margin-top:4px; }
+  main { max-width:900px; margin:0 auto; padding:18px 14px 60px; } .card { background:#fff; border:1px solid var(--line); padding:16px 18px; margin-bottom:14px; } .muted { color:var(--ink-soft); font-size:13px; }
+  .msg { padding:12px 14px; border-radius:var(--radius); margin:12px 0; font-size:14px; } .msg.ok { background:var(--green-soft); color:var(--green); } .msg.bad { background:var(--danger-soft); color:var(--danger); } .msg.warn { background:var(--amber-soft); color:var(--amber); }
+  table.t { width:100%; border-collapse:collapse; font-size:13px; } table.t th { text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft); padding:7px 6px; border-bottom:2px solid var(--line); } table.t td { padding:7px 6px; border-bottom:1px solid var(--line); vertical-align:top; } table.t tr.flag td { background:var(--amber-soft); } table.t tr.miss td { background:var(--danger-soft); }
+  .pill { display:inline-block; font-size:11px; padding:2px 8px; border-radius:20px; background:var(--amber-soft); color:var(--amber); margin:0 3px 2px 0; font-weight:600; }
+  input[type=date], input[type=datetime-local], input[type=text], textarea { padding:8px 10px; border:1px solid var(--line); border-radius:3px; font:inherit; font-size:13px; width:100%; } .field { margin-bottom:10px; } .field label { display:block; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft); margin-bottom:3px; }
+  .overlay { display:none; position:fixed; inset:0; background:rgba(15,42,67,.45); align-items:center; justify-content:center; z-index:50; padding:20px; } .overlay.open { display:flex; } .modal { background:#fff; width:460px; max-width:94vw; padding:20px 22px; border-radius:4px; } .modal h2 { margin:0 0 8px; font-size:18px; } .actions { display:flex; gap:8px; justify-content:flex-end; margin-top:12px; }
+  .qrwrap { text-align:center; padding:10px; } #qr svg, #qr img { width:min(80vw,460px); height:auto; } .code { font-family:monospace; font-size:18px; letter-spacing:.1em; }
+  @media print { @page { size:A4 portrait; margin:12mm; } header.top, .noprint { display:none !important; } body { background:#fff; } .card { border:none; } #qr svg, #qr img { width:150mm; } }
+</style>
+</head>
+<body>
+<div id="authScreen"><div class="auth-card"><h1>Clock-In QR Code</h1><p>Hospital at Ekhaya: sign in with your Ekhaya Connect account</p>
+  <input type="email" id="loginEmail" placeholder="Email" autocomplete="username" /><input type="password" id="loginPassword" placeholder="Password" autocomplete="current-password" /><button id="loginBtn">Sign in</button><div id="authError" style="color:#A6303A;font-size:12px;margin-top:8px"></div></div></div>
+<div id="app"><header class="top"><h1>Clock-In QR Code</h1><div class="who"><div id="whoName"></div><button id="signOutBtn">Sign out</button></div></header><main id="view"><div class="muted">Loading…</div></main></div>
+<div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, getDocs, collection, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
+const firebaseConfig = { apiKey: "AIzaSyBla6UBluNcWVKPSU8U30IuTSubLb7R2Kc", authDomain: "hae-vuma-92fca.firebaseapp.com", projectId: "hae-vuma-92fca", storageBucket: "hae-vuma-92fca.firebasestorage.app", messagingSenderId: "1052424261313", appId: "1:1052424261313:web:a4bebe68d6f9ba14fa0e40" };
+const app = initializeApp(firebaseConfig); const auth = getAuth(app); const db = getFirestore(app); const fn = (n) => httpsCallable(getFunctions(app, 'europe-west1'), n);
+const $ = (id) => document.getElementById(id); const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const TZ = 'Africa/Johannesburg'; const fmtT = (d) => d ? new Date(d).toLocaleTimeString('en-ZA', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }) : ''; const fmtD = (d) => new Date(d).toLocaleDateString('en-ZA', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short' });
+const todaySAST = () => new Date(Date.now() + 7200000).toISOString().slice(0, 10);
+const FLAGS = { 'not-rostered': 'Not on the roster', 'outside-window': 'Outside start window', 'no-location': 'No location', 'location-not-set-up': 'Location not set up', 'missing-clock-out': 'No clock-out', corrected: 'Corrected' };
+const flagHtml = (a) => (a || []).map((f) => `<span class="pill">${esc(FLAGS[f] || f)}</span>`).join('');
+let me = null;
+$('loginBtn').addEventListener('click', async () => { $('authError').textContent = ''; try { await signInWithEmailAndPassword(auth, $('loginEmail').value.trim(), $('loginPassword').value); } catch (e) { $('authError').textContent = 'Sign-in failed: ' + (e.code || e.message); } });
+$('signOutBtn').addEventListener('click', () => signOut(auth)); $('overlay').addEventListener('click', (e) => { if (e.target.id === 'overlay') $('overlay').classList.remove('open'); });
+onAuthStateChanged(auth, async (user) => { if (!user) { $('authScreen').style.display = 'flex'; $('app').style.display = 'none'; return; }
+  let levels = []; try { const s = await getDoc(doc(db, 'access_control', user.uid)); levels = s.exists() ? (s.data().accessLevels || []) : []; } catch (e) { console.warn(e); }
+  me = { uid: user.uid, email: user.email, levels, isManager: levels.includes('executive') || levels.includes('hr') }; $('authScreen').style.display = 'none'; $('app').style.display = 'block'; $('whoName').textContent = user.displayName || user.email; start(); });
+
+async function start() { if (!me.isManager) { $('view').innerHTML = '<div class="msg bad">Only HR and executive can print the QR code.</div>'; return; } await show(0); }
+async function show(offset) {
+  try { const r = (await fn('clockQr')({})).data; const date = offset ? r.tomorrow : r.date, code = offset ? r.tomorrowCode : r.code;
+    const url = new URL('clock.html', location.href); url.search = '?c=' + code; const qr = qrcode(0, 'M'); qr.addData(url.toString()); qr.make();
+    $('view').innerHTML = `<div class="card qrwrap"><h2 style="font-size:26px;margin:0">HOSPITAL AT EKHAYA</h2><h2 style="margin:4px 0 12px">Scan to clock in or out</h2><div id="qr">${qr.createSvgTag({ scalable: true, margin: 2 })}</div>
+      <p style="font-size:18px;margin:10px 0 0"><b>Valid for ${esc(new Date(date + 'T12:00:00Z').toLocaleDateString('en-ZA', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))} only</b></p><p class="muted">Code <span class="code">${esc(code)}</span>. Connect to the hospital wifi first. Replace this sheet every day.</p></div>
+      <div class="noprint" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="window.print()">Print</button><button class="btn ghost" id="swap">${offset ? "Show today's code" : "Show tomorrow's code"}</button></div>`;
+    $('swap').onclick = () => show(offset ? 0 : 1);
+    if (me.levels.includes('executive')) { const g = document.createElement('div'); g.className = 'card noprint'; g.innerHTML = '<h3 style="margin:0 0 6px;font-size:15px">Hospital location (executive)</h3><div class="muted">Stand inside the hospital grounds, near the middle, with location switched on, then tap. Clock-ins are accepted within 300 m of this point.</div><button class="btn ghost" id="geo" style="margin-top:8px">Set hospital location from this phone</button><div id="geoMsg" class="muted"></div>'; $('view').appendChild(g);
+      $('geo').onclick = () => navigator.geolocation.getCurrentPosition(async (p) => { try { await fn('clockSetGeo')({ lat: p.coords.latitude, lng: p.coords.longitude, radiusM: 300 }); $('geoMsg').textContent = 'Saved (accuracy of this reading about ' + Math.round(p.coords.accuracy) + ' m).'; } catch (e) { $('geoMsg').textContent = e.message; } }, () => { $('geoMsg').textContent = 'The phone gave no location. Allow location for this site and try again.'; }, { enableHighAccuracy: true, timeout: 15000 }); }
+  } catch (e) { $('view').innerHTML = `<div class="msg bad">${esc(e.message)}</div>`; }
+}
+
+</script>
+</body>
+</html>

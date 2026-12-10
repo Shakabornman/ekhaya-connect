@@ -18,7 +18,7 @@
   .pill { display:inline-block; font-size:11px; padding:2px 8px; border-radius:20px; background:var(--amber-soft); color:var(--amber); margin:0 3px 2px 0; font-weight:600; }
   input[type=date], input[type=datetime-local], input[type=text], textarea { padding:8px 10px; border:1px solid var(--line); border-radius:3px; font:inherit; font-size:13px; width:100%; } .field { margin-bottom:10px; } .field label { display:block; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft); margin-bottom:3px; }
   .overlay { display:none; position:fixed; inset:0; background:rgba(15,42,67,.45); align-items:center; justify-content:center; z-index:50; padding:20px; } .overlay.open { display:flex; } .modal { background:#fff; width:460px; max-width:94vw; padding:20px 22px; border-radius:4px; } .modal h2 { margin:0 0 8px; font-size:18px; } .actions { display:flex; gap:8px; justify-content:flex-end; margin-top:12px; }
-  .big { display:block; width:100%; padding:22px; font-size:20px; margin:10px 0; } .big.out { background:#fff; color:var(--ink); border:2px solid var(--ink); } .big[disabled] { opacity:.4; cursor:not-allowed; } .clockbox { text-align:center; }
+  .big { display:block; width:100%; padding:22px; font-size:20px; margin:10px 0; } .big.out { background:#fff; color:var(--ink); border:2px solid var(--ink); } .big[disabled] { opacity:.4; cursor:not-allowed; } .clockbox { text-align:center; } #cam { width:100%; max-height:60vh; background:#000; border-radius:4px; object-fit:cover; } .linkish { background:none; border:none; color:var(--ink-soft); text-decoration:underline; font:inherit; font-size:13px; cursor:pointer; }
 </style>
 </head>
 <body>
@@ -26,6 +26,7 @@
   <input type="email" id="loginEmail" placeholder="Email" autocomplete="username" /><input type="password" id="loginPassword" placeholder="Password" autocomplete="current-password" /><button id="loginBtn">Sign in</button><div id="authError" style="color:#A6303A;font-size:12px;margin-top:8px"></div></div></div>
 <div id="app"><header class="top"><h1>Staff Clock-In</h1><div class="who"><div id="whoName"></div><button id="signOutBtn">Sign out</button></div></header><main id="view"><div class="muted">Loading…</div></main></div>
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -54,17 +55,40 @@ async function render(message) {
   let rows = []; try { rows = await mine(); } catch (e) { console.warn(e); }
   const open = rows.find((r) => r.status === 'open'); const code = getCode();
   const status = open ? `<div class="msg ok">You started your shift at <b>${fmtT(open.inAt.toDate())}</b>. Tap End shift when you leave.</div>` : '<div class="msg warn">You have not started your shift yet.</div>';
-  const noCode = code ? '' : '<div class="msg bad">To switch the buttons on: scan today\'s printed QR code at the entrance with your phone camera, or type the code printed under it.</div><div style="display:flex;gap:8px;margin-bottom:10px"><input type="text" id="codeIn" placeholder="Today\'s code" autocomplete="off" autocapitalize="none" spellcheck="false" /><button class="btn" id="codeOk">Use code</button></div><div id="codeErr" class="muted"></div>';
-  $('view').innerHTML = `<div class="card clockbox"><h2 style="margin:0 0 4px">${esc(fmtD(Date.now()))}</h2><div class="muted">You must be on the hospital wifi. Your location is checked once, when you tap.</div>${noCode}${status}
-    <button class="btn big" id="inBtn" ${!code || open ? 'disabled' : ''}>Start shift</button><button class="btn big out" id="outBtn" ${!code || !open ? 'disabled' : ''}>End shift</button><div id="result">${message || ''}</div></div>
+  $('view').innerHTML = `<div class="card clockbox"><h2 style="margin:0 0 4px">${esc(fmtD(Date.now()))}</h2><div class="muted">You must be on the hospital wifi. Your location is checked once, when you tap.</div>${status}
+    <button class="btn big" id="mainBtn">${code ? (open ? 'End shift' : 'Start shift') : (open ? 'Scan to end shift' : 'Scan to start shift')}</button>
+    ${code ? '' : '<button class="linkish" id="typeLink">Camera not working? Type the code</button><div id="typeBox" style="display:none;margin-top:8px"><div style="display:flex;gap:8px"><input type="text" id="codeIn" placeholder="Code printed under the QR" autocomplete="off" autocapitalize="none" spellcheck="false" /><button class="btn" id="codeOk">Use code</button></div><div id="codeErr" class="muted"></div></div>'}<div id="result">${message || ''}</div></div>
     <div class="card"><h3 style="margin:0 0 8px;font-size:15px">Your last records</h3><table class="t"><thead><tr><th>Date</th><th>Start</th><th>End</th><th>Hours</th><th></th></tr></thead><tbody>${rows.map((r) => `<tr class="${(r.flags || []).length ? 'flag' : ''}"><td>${esc(fmtD(r.inAt.toDate()))}</td><td>${fmtT(r.inAt?.toDate())}</td><td>${r.outAt ? fmtT(r.outAt.toDate()) : '<span class="muted">open</span>'}</td><td>${r.hours ?? ''}</td><td>${flagHtml(r.flags)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No records yet.</td></tr>'}</tbody></table></div>`;
-  $('inBtn').onclick = () => go('in'); $('outBtn').onclick = () => go('out');
-  const ok = $('codeOk'); if (ok) { const use = () => { const v = $('codeIn').value.toLowerCase().replace(/\s/g, ''); if (!/^[0-9a-f]{10}$/.test(v)) { $('codeErr').textContent = 'The code is the 10 letters and numbers printed under the QR code.'; return; } sessionStorage.setItem('clockCode', v); sessionStorage.setItem('clockCodeDay', todaySAST()); render(); }; ok.onclick = use; $('codeIn').onkeydown = (e) => { if (e.key === 'Enter') use(); }; }
+  const type = open ? 'out' : 'in';
+  $('mainBtn').onclick = () => (getCode() ? go(type, getCode()) : scan(type));
+  const link = $('typeLink'); if (link) link.onclick = () => { $('typeBox').style.display = 'block'; $('codeIn').focus(); };
+  const ok = $('codeOk'); if (ok) { const use = () => { const v = $('codeIn').value.toLowerCase().replace(/\s/g, ''); if (!/^[0-9a-f]{10}$/.test(v)) { $('codeErr').textContent = 'The code is the 10 letters and numbers printed under the QR code.'; return; } go(type, v); }; ok.onclick = use; $('codeIn').onkeydown = (e) => { if (e.key === 'Enter') use(); }; }
+}
+// In-page scanner: reads the printed QR and clocks straight away, so staff need no separate reader app and stay signed in.
+const codeFrom = (text) => { try { const c = new URL(text).searchParams.get('c'); return /^[0-9a-f]{10}$/.test(c || '') ? c : null; } catch (e) { return null; } };
+async function scan(type) {
+  if (!window.jsQR || !navigator.mediaDevices?.getUserMedia) return render('<div class="msg bad">This phone cannot open the scanner. Type the code printed under the QR instead.</div>');
+  $('modal').innerHTML = '<h2>Point the camera at the printed code</h2><video id="cam" playsinline muted></video><div id="scanMsg" class="muted">Starting the camera…</div><div class="actions"><button class="btn ghost" id="scanCancel">Cancel</button></div>'; $('overlay').classList.add('open');
+  const where = position(); let stream = null; const video = $('cam');
+  const stop = () => { stream?.getTracks().forEach((t) => t.stop()); stream = null; $('overlay').classList.remove('open'); };
+  $('scanCancel').onclick = stop;
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }); video.srcObject = stream; await video.play(); }
+  catch (e) { stop(); return render('<div class="msg bad">The camera was not allowed. Allow the camera for this page in your phone\'s browser settings, or type the code instead.</div>'); }
+  $('scanMsg').textContent = 'Looking for the code…';
+  const canvas = document.createElement('canvas'); const cx = canvas.getContext('2d', { willReadFrequently: true });
+  const tick = () => {
+    if (!stream) return; if (!$('overlay').classList.contains('open')) return stop();
+    if (video.videoWidth) { const k = Math.min(1, 800 / video.videoWidth); canvas.width = Math.round(video.videoWidth * k); canvas.height = Math.round(video.videoHeight * k); cx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const hit = window.jsQR(cx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+      if (hit) { const c = codeFrom(hit.data); if (c) { stop(); return go(type, c, where); } $('scanMsg').textContent = 'That is not the clock-in code.'; } }
+    setTimeout(tick, 150);
+  };
+  tick();
 }
 function position() { return new Promise((res) => { if (!navigator.geolocation) return res({}); navigator.geolocation.getCurrentPosition((p) => res({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }), () => res({}), { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }); }); }
-async function go(type) {
-  $('inBtn').disabled = $('outBtn').disabled = true; $('result').innerHTML = '<div class="msg warn">Checking your location and sending…</div>';
-  try { const loc = await position(); const r = (await fn('clockEvent')({ type, code: getCode(), ...loc })).data;
+async function go(type, code, where) {
+  $('mainBtn').disabled = true; $('result').innerHTML = '<div class="msg warn">Checking your location and sending…</div>';
+  try { const loc = await (where || position()); const r = (await fn('clockEvent')({ type, code, ...loc })).data; sessionStorage.removeItem('clockCode');   // each start and end needs the code again
     const note = [r.note, (r.flags || []).length ? 'Noted for your manager: ' + r.flags.map((f) => FLAGS[f] || f).join(', ') + '.' : ''].filter(Boolean).join(' ');
     await render(`<div class="msg ok"><b>${type === 'in' ? 'Shift started' : 'Shift ended'}</b> at ${fmtT(r.time)}${r.hours != null ? ` (${r.hours} hours)` : ''}.${note ? '<br>' + esc(note) : ''}</div>`);
   } catch (e) { await render(`<div class="msg bad">${esc(e.message || 'Could not clock. Try again.')}</div>`); }

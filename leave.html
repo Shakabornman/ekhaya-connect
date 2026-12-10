@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Leave — Hospital at Ekhaya</title>
+<style>
+  :root { --ink:#0F2A43; --soft:#4A5C70; --paper:#F7F6F2; --line:#E3DFD4; --gold:#B8912F; --green:#1E6F4C; --green-soft:#CDE8D8; --amber-soft:#FBEFD8; --amber:#9A6B12; --danger:#A6303A; --danger-soft:#F8E4E6; }
+  * { box-sizing:border-box; } body { margin:0; background:var(--paper); color:var(--ink); font:14px 'Inter',system-ui,sans-serif; }
+  header { background:var(--ink); color:#fff; padding:18px 28px; display:flex; justify-content:space-between; align-items:center; gap:12px; }
+  header h1 { margin:0; font-size:21px; } header .who { font-size:12px; text-align:right; }
+  main { padding:18px 28px 60px; max-width:1200px; margin:0 auto; }
+  nav { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:16px; }
+  button { font:inherit; font-size:13px; cursor:pointer; background:#fff; color:var(--ink); border:1px solid var(--line); padding:7px 13px; border-radius:3px; }
+  button.on, button.primary { background:var(--ink); color:#fff; border-color:var(--ink); } button:disabled { opacity:.5; cursor:default; }
+  .card { background:#fff; border:1px solid var(--line); padding:16px 18px; margin-bottom:14px; } .card h3 { margin:0 0 10px; font-size:16px; }
+  label { display:block; font-size:12px; color:var(--soft); margin-bottom:3px; }
+  input, select { font:inherit; padding:7px 9px; border:1px solid var(--line); border-radius:3px; background:#fff; max-width:100%; }
+  .form { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px; margin-bottom:12px; } .form input, .form select { width:100%; }
+  .scroll { overflow-x:auto; } table { width:100%; border-collapse:collapse; } th { text-align:left; font-size:11px; text-transform:uppercase; color:var(--soft); border-bottom:2px solid var(--ink); padding:7px 8px; }
+  td { border-bottom:1px solid var(--line); padding:7px 8px; vertical-align:top; } .n { text-align:right; font-variant-numeric:tabular-nums; }
+  .muted { color:var(--soft); font-size:12px; } .warn { background:var(--amber-soft); border-left:3px solid var(--amber); padding:8px 12px; margin-bottom:10px; font-size:13px; }
+  .err { background:var(--danger-soft); border-left:3px solid var(--danger); padding:8px 12px; margin-bottom:10px; } .ok { background:var(--green-soft); padding:8px 12px; margin-bottom:10px; }
+  .badge { font-size:11px; padding:1px 8px; border-radius:20px; background:var(--amber-soft); color:var(--amber); white-space:nowrap; }
+  table.cal th, table.cal td { padding:3px 2px; text-align:center; border:1px solid var(--line); font-size:11px; min-width:22px; } table.cal td.nm, table.cal th.nm { text-align:left; padding:3px 8px; min-width:150px; white-space:nowrap; }
+  table.cal .we { background:#EFEDE6; } table.cal td.approved { background:var(--green); color:#fff; } table.cal td.pending { background:var(--gold); color:#fff; }
+  .legend { font-size:12px; color:var(--soft); margin-top:8px; } .legend i { display:inline-block; width:11px; height:11px; margin:0 4px 0 12px; vertical-align:-1px; }
+  #auth { max-width:340px; margin:12vh auto; text-align:center; } #auth input, #auth button { width:100%; margin-bottom:8px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<div id="auth" class="card" hidden><h3>Leave — Hospital at Ekhaya</h3><p class="muted">Sign in with your Ekhaya Connect account</p>
+  <input type="email" id="email" placeholder="Email" autocomplete="username" /><input type="password" id="password" placeholder="Password" autocomplete="current-password" /><button class="primary" id="signIn">Sign in</button><div id="authError" class="muted"></div></div>
+<div id="app" hidden>
+  <header><h1>Leave</h1><div class="who"><div id="whoName"></div><button id="signOut">Sign out</button></div></header>
+  <main><nav id="nav"></nav><div id="msg"></div><div id="view">Loading…</div></main>
+</div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
+import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBla6UBluNcWVKPSU8U30IuTSubLb7R2Kc", authDomain: "hae-vuma-92fca.firebaseapp.com", projectId: "hae-vuma-92fca",
+  storageBucket: "hae-vuma-92fca.firebasestorage.app", messagingSenderId: "1052424261313", appId: "1:1052424261313:web:a4bebe68d6f9ba14fa0e40",
+};
+const app = initializeApp(firebaseConfig); const auth = getAuth(app); const db = getFirestore(app); const storage = getStorage(app); const functions = getFunctions(app, 'europe-west1');
+const call = async (name, data) => (await httpsCallable(functions, name)(data)).data;
+const act = (action, data = {}) => call('leaveAction', { action, ...data });
+
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const TYPES = { annual: 'Annual', sick: 'Sick', family: 'Family responsibility', maternity: 'Maternity', parental: 'Parental', prenatal: 'Ante- or post-natal visit', study: 'Study', unpaid: 'Unpaid', other: 'Other' };
+const options = (map, sel) => Object.entries(map).map(([k, v]) => `<option value="${esc(k)}" ${k === sel ? 'selected' : ''}>${esc(v)}</option>`).join('');
+const unitOf = (p, t) => (!['annual', 'sick', 'family'].includes(t) ? 'days' : !p || !p.pattern ? '' : p.pattern === 'shift' ? (t === 'annual' ? 'hours' : 'shifts') : 'days');
+const sast = () => new Date(Date.now() + 7200000).toISOString().slice(0, 10);
+
+let manager = false, executive = false, tab = 'calendar', month = sast().slice(0, 7), data = null, requests = [], openPerson = null, runs = null;
+const say = (html, cls = 'ok') => { $('msg').innerHTML = html ? `<div class="${cls}">${html}</div>` : ''; };
+const run = async (fn, button) => { if (button) button.disabled = true; try { say(''); await fn(); } catch (e) { say(esc(e.message || e.code), 'err'); window.scrollTo(0, 0); } finally { if (button) button.disabled = false; } };
+
+$('signIn').onclick = async () => { $('authError').textContent = ''; try { await signInWithEmailAndPassword(auth, $('email').value.trim(), $('password').value); } catch (e) { $('authError').textContent = 'Sign-in failed: ' + (e.code || e.message); } };
+$('signOut').onclick = () => signOut(auth);
+onAuthStateChanged(auth, async (user) => {
+  $('auth').hidden = !!user; $('app').hidden = !user; if (!user) { data = null; requests = []; $('view').innerHTML = ''; return; }
+  let levels = []; try { const s = await getDoc(doc(db, 'access_control', user.uid)); levels = s.exists() ? (s.data().accessLevels || []) : []; } catch (e) { console.warn(e); }
+  manager = levels.includes('executive') || levels.includes('hr'); executive = levels.includes('executive'); tab = 'calendar';
+  $('whoName').textContent = user.displayName || user.email; $('view').innerHTML = 'Loading…'; await run(refresh);
+});
+
+async function refresh() {
+  if (manager) { data = await act('overview'); requests = (await getDocs(collection(db, 'leave_requests'))).docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => b.from.localeCompare(a.from)); }
+  render();
+}
+function render() {
+  const tabs = manager ? { calendar: 'Calendar', capture: 'Capture leave', people: 'People and balances', simplepay: 'SimplePay check', payslips: 'Payslips' } : { calendar: 'Calendar' };
+  $('nav').innerHTML = Object.entries(tabs).map(([k, v]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${v}</button>`).join('');
+  $('nav').querySelectorAll('button').forEach((b) => { b.onclick = () => { tab = b.dataset.tab; say(''); render(); }; });
+  ({ calendar: renderCalendar, capture: renderCapture, people: renderPeople, simplepay: renderSimplepay, payslips: renderPayslips })[tab]();
+}
+
+async function renderCalendar() {
+  const [y, m] = month.split('-').map(Number); const days = new Date(Date.UTC(y, m, 0)).getUTCDate(); const first = `${month}-01`, last = `${month}-${String(days).padStart(2, '0')}`;
+  let items; try { items = (await getDocs(query(collection(db, 'leave_calendar'), where('to', '>=', first)))).docs.map((d) => ({ id: d.id, ...d.data() })).filter((c) => c.from <= last); }
+  catch (e) { $('view').innerHTML = `<div class="err">Could not load the calendar: ${esc(e.code || e.message)}</div>`; return; }
+  if (tab !== 'calendar') return;
+  const rows = {}; for (const c of items) (rows[(c.unit || 'No unit') + '|' + c.name] ||= []).push(c);
+  const dayList = Array.from({ length: days }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`); const we = (d) => [0, 6].includes(new Date(d + 'T00:00:00Z').getUTCDay()) ? 'we' : '';
+  let unit = null, body = '';
+  for (const key of Object.keys(rows).sort()) {
+    const [u, name] = key.split('|'); if (u !== unit) { unit = u; body += `<tr><td class="nm" colspan="${days + 1}"><b>${esc(u)}</b></td></tr>`; }
+    body += `<tr><td class="nm">${esc(name)}</td>${dayList.map((d) => { const c = rows[key].find((x) => x.from <= d && x.to >= d); return `<td class="${c ? c.status : we(d)}" title="${c ? `${c.from} to ${c.to}, ${c.status}` : ''}">${c ? (c.status === 'pending' ? '?' : '') : ''}</td>`; }).join('')}</tr>`;
+  }
+  $('view').innerHTML = `<div class="card"><h3><button id="prev">‹</button> ${new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-ZA', { month: 'long', year: 'numeric', timeZone: 'UTC' })} <button id="next">›</button></h3>
+    <div class="scroll"><table class="cal"><thead><tr><th class="nm">Name</th>${dayList.map((d) => `<th class="${we(d)}">${Number(d.slice(8))}</th>`).join('')}</tr></thead><tbody>${body || `<tr><td class="nm muted" colspan="${days + 1}">No leave in this month.</td></tr>`}</tbody></table></div>
+    <div class="legend"><i style="background:var(--green);margin-left:0"></i>Approved<i style="background:var(--gold)"></i>Waiting for approval (?)</div></div>`;
+  const move = (n) => { month = new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); renderCalendar(); }; $('prev').onclick = () => move(-1); $('next').onclick = () => move(1);
+}
+
+function renderCapture() {
+  const people = data.people.filter((p) => p.active);
+  const list = requests.slice(0, 100).map((r) => { const p = data.people.find((x) => x.id === r.employeeId); const waiting = r.status === 'pending';
+    return `<tr><td>${esc(r.name)}</td><td>${esc(TYPES[r.type])}</td><td>${r.from} to ${r.to}</td><td class="n">${r.qty} ${unitOf(p, r.type)}</td><td>${esc(r.status)}${r.reason ? `<div class="muted">${esc(r.reason)}</div>` : ''}</td>
+    <td>${r.formPath ? `<button data-form="${esc(r.formPath)}">Form</button>` : ''} ${waiting ? `<button data-do="approved" data-id="${r.id}">Approve</button> <button data-do="declined" data-id="${r.id}">Decline</button>` : ''} ${waiting || r.status === 'approved' ? `<button data-do="cancelled" data-id="${r.id}">Cancel</button>` : ''}</td></tr>`; }).join('');
+  $('view').innerHTML = `<div class="card"><h3>Capture a signed leave form (HUM-F021)</h3><div class="form">
+      <div><label>Staff member</label><select id="who"><option value="">Choose…</option>${people.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.employeeNumber)})</option>`).join('')}</select></div>
+      <div><label>Leave type</label><select id="type">${options(TYPES, 'annual')}</select></div>
+      <div><label>First day</label><input type="date" id="from"></div><div><label>Last day</label><input type="date" id="to"></div>
+      <div><label id="qtyLabel">Leave used</label><input type="number" id="qty" step="0.5" min="0" placeholder="worked out for office staff"></div>
+      <div><label>Line manager</label><input id="mgr"></div><div><label>Note</label><input id="note"></div>
+      <div><label>Signed form (PDF or photo)</label><input type="file" id="file" accept="application/pdf,image/*"></div></div>
+    <button id="check">Check</button> <button class="primary" id="save">Save as waiting</button> <button class="primary" id="saveApprove">Save as approved</button><div id="preview" style="margin-top:10px"></div></div>
+    <div class="card"><h3>Captured leave</h3><div class="scroll"><table><thead><tr><th>Name</th><th>Type</th><th>Dates</th><th class="n">Used</th><th>Status</th><th></th></tr></thead><tbody>${list || '<tr><td colspan="6" class="muted">Nothing captured yet.</td></tr>'}</tbody></table></div></div>`;
+  const person = () => data.people.find((p) => p.id === $('who').value);
+  const label = () => { const u = unitOf(person(), $('type').value); $('qtyLabel').textContent = u ? `Leave used (${u})` : 'Leave used'; $('qty').placeholder = u === 'days' ? 'worked out from the dates' : 'required'; $('preview').innerHTML = ''; };
+  $('who').onchange = label; $('type').onchange = label;
+  const fields = () => { if (!$('who').value || !$('from').value || !$('to').value) throw new Error('Choose the staff member and both dates.'); return { employeeId: $('who').value, type: $('type').value, from: $('from').value, to: $('to').value, qty: $('qty').value, managerName: $('mgr').value, note: $('note').value }; };
+  const show = (r) => { const p = person(), t = $('type').value, b = p.balances[t];
+    $('preview').innerHTML = `<div class="ok">Uses <b>${r.qty} ${unitOf(p, t)}</b>${b ? `. Available now ${b.available}, after this ${Math.round((b.available - r.qty) * 100) / 100}.` : ' (no balance is kept for this type).'}</div>${r.warnings.map((w) => `<div class="warn">${esc(w)}</div>`).join('')}`; };
+  $('check').onclick = (e) => run(async () => show(await act('request', { ...fields(), previewOnly: true })), e.target);
+  const save = (approve) => (e) => run(async () => {
+    const f = fields(); if (approve && !f.managerName.trim()) throw new Error('Enter the line manager who approved it.');
+    const file = $('file').files[0];
+    if (file) { await act('request', { ...f, previewOnly: true }); f.formPath = `leave-forms/${f.employeeId}/${Date.now()}_${file.name.replace(/[^\w.-]+/g, '_')}`; await uploadBytes(ref(storage, f.formPath), file, { contentType: file.type }); }
+    const r = await act('request', f);
+    if (approve) await act('decide', { id: r.id, decision: 'approved', managerName: f.managerName });
+    await refresh(); say(`Saved${approve ? ' and approved' : ''}.${r.warnings.map((w) => ' ' + esc(w)).join('')}`);
+  }, e.target);
+  $('save').onclick = save(false); $('saveApprove').onclick = save(true);
+  $('view').querySelectorAll('[data-do]').forEach((b) => { b.onclick = () => run(async () => {
+    const decision = b.dataset.do, r = requests.find((x) => x.id === b.dataset.id); const body = { id: r.id, decision };
+    if (decision === 'approved') { body.managerName = r.managerName || prompt('Line manager who approved:'); if (!body.managerName) return; }
+    else { body.reason = prompt(`Reason to ${decision === 'declined' ? 'decline' : 'cancel'}:`); if (!body.reason) return; }
+    await act('decide', body); await refresh(); say('Saved.');
+  }, b); });
+  $('view').querySelectorAll('[data-form]').forEach((b) => { b.onclick = () => run(async () => window.open(await getDownloadURL(ref(storage, b.dataset.form)), '_blank', 'noopener')); });
+}
+
+function renderPeople() {
+  const bal = (p, t) => p.openingDate ? `${p.balances[t].available}${p.balances[t].scheduled ? `<div class="muted">${p.balances[t].scheduled} booked</div>` : ''}` : '–';
+  const missing = data.people.filter((p) => p.active && (!p.pattern || !p.startDate || !p.openingDate)).length;
+  const rows = data.people.map((p) => `<tr><td><button data-open="${esc(p.id)}">${openPerson === p.id ? '▾' : '▸'}</button> ${esc(p.name)}<div class="muted">${esc(p.employeeNumber)} · ${esc(p.unit)}${p.active ? '' : ' · left'}</div></td>
+    <td><select data-f="pattern" data-id="${esc(p.id)}"><option value="">Choose…</option>${options({ 'five-day': 'Five-day', shift: 'Shifts' }, p.pattern)}</select></td>
+    <td><input type="date" data-f="startDate" data-id="${esc(p.id)}" value="${esc(p.startDate || '')}"></td>
+    <td><input type="checkbox" data-f="isUnitManager" data-id="${esc(p.id)}" ${p.isUnitManager ? 'checked' : ''}></td>
+    <td class="n">${bal(p, 'annual')} <span class="muted">${p.openingDate ? unitOf(p, 'annual') : ''}</span></td><td class="n">${bal(p, 'sick')}</td><td class="n">${bal(p, 'family')}</td>
+    <td>${p.carry ? `<span class="badge">${p.carry.excess} above carry-over</span>` : ''}${p.active && p.openingDate && p.longestBlock < 14 ? ` <span class="muted">no 14-day block yet</span>` : ''}</td></tr>
+    ${openPerson === p.id ? detail(p) : ''}`).join('');
+  $('view').innerHTML = `${missing ? `<div class="warn">${missing} people still need a work pattern, start date or opening balance. Until then they earn no leave here.</div>` : ''}
+    <div class="card"><p><button id="sync">Update staff list from HR records</button> <button id="accrue">Add monthly leave now</button> <span class="muted">Monthly leave is also added automatically on the 1st.</span></p>
+    <div class="scroll"><table><thead><tr><th>Name</th><th>Pattern</th><th>Start date</th><th>Unit manager</th><th class="n">Annual</th><th class="n">Sick</th><th class="n">Family</th><th>Notes</th></tr></thead><tbody>${rows || '<tr><td colspan="8" class="muted">No leave accounts yet. Use “Update staff list from HR records”.</td></tr>'}</tbody></table></div></div>`;
+  $('sync').onclick = (e) => run(async () => { const r = await act('syncAccounts'); await refresh(); say(`${r.created} added, ${r.ended} marked as left.`); }, e.target);
+  $('accrue').onclick = (e) => run(async () => { const r = await act('accrue'); await refresh(); say(`${r.added} monthly entries added.`); }, e.target);
+  $('view').querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => { openPerson = openPerson === b.dataset.open ? null : b.dataset.open; renderPeople(); }; });
+  $('view').querySelectorAll('[data-f]').forEach((el) => { el.onchange = () => run(async () => {
+    try { await act('saveAccount', { employeeId: el.dataset.id, [el.dataset.f]: el.type === 'checkbox' ? el.checked : el.value }); } finally { await refresh(); } say('Saved.'); }); });
+  const add = $('adjBtn'); if (add) add.onclick = (e) => run(async () => { await act('adjust', { employeeId: openPerson, type: $('adjType').value, qty: $('adjQty').value, note: $('adjNote').value }); await refresh(); say('Correction added.'); }, e.target);
+  const cb = $('carryBtn'); if (cb) cb.onclick = (e) => run(async () => { const p = data.people.find((x) => x.id === openPerson); if (!confirm(`Approve carrying over ${p.carry.excess} more for ${p.name}?`)) return; await act('approveCarry', { employeeId: p.id, cycleEnd: p.carry.cycleEnd, qty: p.carry.excess }); await refresh(); say('Carry-over approved.'); }, e.target);
+}
+function detail(p) {
+  return `<tr><td colspan="8" style="background:var(--paper)">
+    ${p.carry ? `<div class="warn">At the cycle end ${p.carry.cycleEnd}, ${p.carry.excess} was above the carry-over limit of ${p.carry.limit}. Nothing has been removed. ${executive ? '<button id="carryBtn">Approve carry-over</button>' : 'The COO must approve it.'}</div>` : ''}
+    <table><thead><tr><th>Date</th><th>Type</th><th>Entry</th><th class="n">Amount</th><th>Note</th></tr></thead><tbody>${p.history.map((h) => `<tr><td>${h.date}</td><td>${esc(TYPES[h.type])}</td><td>${esc(h.kind)}</td><td class="n">${h.qty}</td><td>${esc(h.note)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No entries yet.</td></tr>'}</tbody></table>
+    <p><b>Correction</b> <select id="adjType">${options({ annual: 'Annual', sick: 'Sick', family: 'Family responsibility' })}</select> <input type="number" step="0.01" id="adjQty" placeholder="+ or - amount" style="width:130px"> <input id="adjNote" placeholder="Reason"> <button id="adjBtn">Add correction</button></p></td></tr>`;
+}
+
+function renderSimplepay() {
+  $('view').innerHTML = `<div class="card"><h3>SimplePay balances</h3><p class="muted">A CSV file with the columns employeeNumber, annual, sick, family. Annual leave for shift staff must be in hours. Compare changes nothing.</p>
+    <div class="form"><div><label>Balances as at</label><input type="date" id="asAt"></div><div><label>CSV file</label><input type="file" id="csv" accept=".csv,text/csv"></div></div>
+    <button id="tpl">Download empty template</button> <button id="cmp">Compare with Connect</button> <button class="primary" id="load">Load as opening balances</button><div id="result" style="margin-top:12px"></div></div>`;
+  const read = async () => { const f = $('csv').files[0]; if (!f || !$('asAt').value) throw new Error('Choose the date and the CSV file.'); return { asAt: $('asAt').value, csv: await f.text() }; };
+  $('tpl').onclick = () => { const q = (v) => String(v).replace(/[",;\r\n]/g, ' '); const text = 'employeeNumber,name,annual,sick,family\n' + data.people.filter((p) => p.active).map((p) => `${p.employeeNumber},${q(p.name)},,,`).join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = 'leave-balances.csv'; a.click(); };
+  $('cmp').onclick = (e) => run(async () => { const r = await act('compare', await read()); const diff = r.rows.filter((x) => x.difference !== 0);
+    $('result').innerHTML = `<div class="${diff.length ? 'warn' : 'ok'}">${r.rows.length} balances checked, ${diff.length} differ.</div>${diff.length ? `<table><thead><tr><th>Employee</th><th>Type</th><th class="n">SimplePay</th><th class="n">Connect</th><th class="n">Difference</th></tr></thead><tbody>${diff.map((x) => `<tr><td>${esc(x.employeeNumber)} ${esc(x.name)}</td><td>${esc(TYPES[x.type])}</td><td class="n">${x.simplepay}</td><td class="n">${x.connect ?? '–'}</td><td class="n">${x.difference ?? '–'}</td></tr>`).join('')}</tbody></table>` : ''}`; }, e.target);
+  $('load').onclick = (e) => run(async () => { const f = await read(); if (!confirm(`Load these as the opening balances at ${f.asAt}?`)) return; const r = await act('openings', f); data = await act('overview');
+    $('result').innerHTML = `<div class="ok">${r.loaded} people loaded.</div>${r.skipped.map((s) => `<div class="warn">${esc(s)}</div>`).join('')}`; }, e.target);
+}
+
+async function renderPayslips() {
+  $('view').innerHTML = '<div class="card">Reading pay runs…</div>';
+  try { if (!runs) runs = (await call('leavePayroll', { action: 'runs' })).runs; } catch (e) { $('view').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  if (tab !== 'payslips') return;
+  $('view').innerHTML = `<div class="card"><h3>Put leave balances on the payslips</h3><p class="muted">Do this after the hours for the pay run are in, and again after any late leave. Shift staff earn leave from the hours on that run. Pay amounts are not changed.</p>
+    <div class="form"><div><label>Pay run</label><select id="runSel">${runs.map((r) => `<option value="${esc(r.id)}">${esc(r.start)} to ${esc(r.end)} · ${esc(r.frequency)} (${esc(r.status)})</option>`).join('')}</select></div></div>
+    <button class="primary" id="pub">Send balances to payslips</button><div id="result" style="margin-top:12px"></div></div>`;
+  $('pub').onclick = (e) => run(async () => { const r = await call('leavePayroll', { action: 'publish', runId: $('runSel').value }); data = await act('overview');
+    $('result').innerHTML = `<div class="ok">Balances sent for ${r.people} people.</div>${r.skipped.map((s) => `<div class="warn">${esc(s)}</div>`).join('')}`; }, e.target);
+}
+</script>
+</body>
+</html>

@@ -54,11 +54,15 @@ async function mine() { const s = await getDocs(query(collection(db, 'attendance
 async function render(message) {
   let rows = []; try { rows = await mine(); } catch (e) { console.warn(e); }
   const open = rows.find((r) => r.status === 'open'); const code = getCode();
+  // Not ended within two hours of the rostered end: see the COO (the server enforces the same rule).
+  const deadline = (r) => { const sh = r.shift || { start: '08:00', end: '17:00' }; let end = Date.parse(`${r.date}T${sh.end}:00+02:00`); if (sh.end <= sh.start) end += 86400000; return Math.max(end, r.inAt.toMillis()) + 7200000; };
+  const held = rows.find((r) => r.status === 'needs-review' || (r.status === 'open' && r.inAt && Date.now() > deadline(r)));
   const status = open ? `<div class="msg ok">You started your shift at <b>${fmtT(open.inAt.toDate())}</b>. Tap End shift when you leave.</div>` : '<div class="msg warn">You have not started your shift yet.</div>';
-  $('view').innerHTML = `<div class="card clockbox"><h2 style="margin:0 0 4px">${esc(fmtD(Date.now()))}</h2><div class="muted">You must be on the hospital wifi. Your location is checked once, when you tap.</div>${status}
+  $('view').innerHTML = `<div class="card clockbox"><h2 style="margin:0 0 4px">${esc(fmtD(Date.now()))}</h2><div class="muted">Your location is checked once, when you tap.</div>${status}
     <button class="btn big" id="mainBtn">${code ? (open ? 'End shift' : 'Start shift') : (open ? 'Scan to end shift' : 'Scan to start shift')}</button>
     ${code ? '' : '<button class="linkish" id="typeLink">Camera not working? Type the code</button><div id="typeBox" style="display:none;margin-top:8px"><div style="display:flex;gap:8px"><input type="text" id="codeIn" placeholder="Code printed under the QR" autocomplete="off" autocapitalize="none" spellcheck="false" /><button class="btn" id="codeOk">Use code</button></div><div id="codeErr" class="muted"></div></div>'}<div id="result">${message || ''}</div></div>
     <div class="card"><h3 style="margin:0 0 8px;font-size:15px">Your last records</h3><table class="t"><thead><tr><th>Date</th><th>Start</th><th>End</th><th>Hours</th><th></th></tr></thead><tbody>${rows.map((r) => `<tr class="${(r.flags || []).length ? 'flag' : ''}"><td>${esc(fmtD(r.inAt.toDate()))}</td><td>${fmtT(r.inAt?.toDate())}</td><td>${r.outAt ? fmtT(r.outAt.toDate()) : '<span class="muted">open</span>'}</td><td>${r.hours ?? ''}</td><td>${flagHtml(r.flags)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No records yet.</td></tr>'}</tbody></table></div>`;
+  if (held) { $('view').querySelector('.clockbox').innerHTML = `<h2 style="margin:0 0 8px">${esc(fmtD(Date.now()))}</h2><div class="msg bad" style="font-size:17px">Your shift on <b>${esc(fmtD(held.inAt.toDate()))}</b> has no clock-out.<br>Please see the COO for an explanation before you continue.</div>`; return; }
   const type = open ? 'out' : 'in';
   $('mainBtn').onclick = () => (getCode() ? go(type, getCode()) : scan(type));
   const link = $('typeLink'); if (link) link.onclick = () => { $('typeBox').style.display = 'block'; $('codeIn').focus(); };

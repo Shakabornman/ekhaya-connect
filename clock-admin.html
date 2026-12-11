@@ -36,7 +36,7 @@ const app = initializeApp(firebaseConfig); const auth = getAuth(app); const db =
 const $ = (id) => document.getElementById(id); const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TZ = 'Africa/Johannesburg'; const fmtT = (d) => d ? new Date(d).toLocaleTimeString('en-ZA', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }) : ''; const fmtD = (d) => new Date(d).toLocaleDateString('en-ZA', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short' });
 const todaySAST = () => new Date(Date.now() + 7200000).toISOString().slice(0, 10);
-const FLAGS = { 'not-rostered': 'Not on the roster', 'outside-window': 'Outside start window', 'no-location': 'No location', 'location-not-set-up': 'Location not set up', 'missing-clock-out': 'No clock-out', corrected: 'Corrected' };
+const FLAGS = { 'not-rostered': 'Not on the roster', 'outside-window': 'Outside start window', 'no-location': 'No location', 'location-not-set-up': 'Location not set up', 'missing-clock-out': 'No clock-out', corrected: 'Corrected', 'added-by-hr': 'Added by HR' };
 const flagHtml = (a) => (a || []).map((f) => `<span class="pill">${esc(FLAGS[f] || f)}</span>`).join('');
 let me = null;
 $('loginBtn').addEventListener('click', async () => { $('authError').textContent = ''; try { await signInWithEmailAndPassword(auth, $('loginEmail').value.trim(), $('loginPassword').value); } catch (e) { $('authError').textContent = 'Sign-in failed: ' + (e.code || e.message); } });
@@ -45,25 +45,32 @@ onAuthStateChanged(auth, async (user) => { if (!user) { $('authScreen').style.di
   let levels = []; try { const s = await getDoc(doc(db, 'access_control', user.uid)); levels = s.exists() ? (s.data().accessLevels || []) : []; } catch (e) { console.warn(e); }
   me = { uid: user.uid, email: user.email, levels, isManager: levels.includes('executive') || levels.includes('hr') }; $('authScreen').style.display = 'none'; $('app').style.display = 'block'; $('whoName').textContent = user.displayName || user.email; start(); });
 
-let rows = [], expected = [];
+let rows = [], expected = [], staff = [];
 async function start() { if (!me.isManager) { $('view').innerHTML = '<div class="msg bad">Attendance is for HR and executive.</div>'; return; }
   const t = todaySAST(); const d = new Date(t + 'T00:00:00Z'); const mon = new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 86400000).toISOString().slice(0, 10);
-  $('view').innerHTML = `<div class="bar"><div class="field"><label>From</label><input type="date" id="from" value="${mon}"></div><div class="field"><label>To</label><input type="date" id="to" value="${t}"></div><button class="btn" id="go">Show</button></div><div id="out"></div>`; $('go').onclick = load; await load(); }
+  $('view').innerHTML = `<div class="bar"><div class="field"><label>From</label><input type="date" id="from" value="${mon}"></div><div class="field"><label>To</label><input type="date" id="to" value="${t}"></div><button class="btn" id="go">Show</button><button class="btn ghost" id="addRec">Add missing record</button></div><div id="out"></div>`; $('go').onclick = load; $('addRec').onclick = () => addForm(); await load(); }
 const days = (a, b) => { const o = []; for (let t = Date.parse(a + 'T00:00:00Z'); t <= Date.parse(b + 'T00:00:00Z'); t += 86400000) o.push(new Date(t).toISOString().slice(0, 10)); return o; };
 async function load() {
   const from = $('from').value, to = $('to').value; $('out').innerHTML = '<div class="muted">Loading…</div>';
   try {
     const att = (await getDocs(query(collection(db, 'attendance'), where('date', '>=', from), where('date', '<=', to)))).docs.map((d) => ({ id: d.id, ...d.data() })); rows = att;
-    const cfg = await getDoc(doc(db, 'roster_config', 'admin')); const people = cfg.exists() ? (cfg.data().people || []) : []; const ps = (await getDocs(query(collection(db, 'roster_periods'), where('groupId', '==', 'admin')))).docs.map((d) => d.data());
+    const cfg = await getDoc(doc(db, 'roster_config', 'admin')); const people = cfg.exists() ? (cfg.data().people || []) : []; staff = people; const ps = (await getDocs(query(collection(db, 'roster_periods'), where('groupId', '==', 'admin')))).docs.map((d) => d.data());
     const missing = []; const now = Date.now();
     for (const day of days(from, to)) for (const p of people) { const per = ps.find((x) => x.start <= day && x.end >= day); const s = per && per.cells && per.cells[p.id]; if (!s || s[Math.round((Date.parse(day) - Date.parse(per.start)) / 86400000)] !== '1') continue;
-      if (att.some((a) => a.employeeId === p.employeeId && a.date === day)) continue; if (Date.parse(day + 'T08:00:00+02:00') + 3600000 > now) continue; missing.push({ day, name: p.name }); }
+      if (att.some((a) => a.employeeId === p.employeeId && a.date === day)) continue; if (Date.parse(day + 'T08:00:00+02:00') + 3600000 > now) continue; missing.push({ day, name: p.name, employeeId: p.employeeId }); }
     const all = [...att.map((a) => ({ kind: 'a', day: a.date, a })), ...missing.map((m) => ({ kind: 'm', day: m.day, m }))].sort((x, y) => y.day.localeCompare(x.day) || (x.a ? x.a.name : x.m.name).localeCompare(y.a ? y.a.name : y.m.name));
-    const body = all.map((r) => r.kind === 'm' ? `<tr class="miss"><td>${esc(fmtD(r.day + 'T12:00:00Z'))}</td><td>${esc(r.m.name)}</td><td colspan="3">Rostered, no clock-in (more than 60 minutes after the start)</td><td></td></tr>` :
+    const body = all.map((r) => r.kind === 'm' ? `<tr class="miss"><td>${esc(fmtD(r.day + 'T12:00:00Z'))}</td><td>${esc(r.m.name)}</td><td colspan="3">Rostered, no clock-in (more than 60 minutes after the start)</td><td><button class="btn ghost sm" data-add="${esc(r.m.employeeId)}" data-day="${r.day}">Add times</button></td></tr>` :
       `<tr class="${(r.a.flags || []).length || r.a.status === 'needs-review' ? 'flag' : ''}"><td>${esc(fmtD(r.day + 'T12:00:00Z'))}</td><td>${esc(r.a.name)}</td><td>${fmtT(r.a.inAt?.toDate())}</td><td>${r.a.outAt ? fmtT(r.a.outAt.toDate()) : '<span class="muted">open</span>'}</td><td>${r.a.hours ?? ''}</td><td>${flagHtml(r.a.flags)} <button class="btn ghost sm" data-fix="${r.a.id}">Correct</button></td></tr>`).join('');
     $('out').innerHTML = `<div class="card"><table class="t"><thead><tr><th>Date</th><th>Name</th><th>Start</th><th>End</th><th>Hours</th><th>Notes</th></tr></thead><tbody>${body || '<tr><td colspan="6" class="muted">Nothing in this range.</td></tr>'}</tbody></table><p class="muted">Times are South African time. Hours are time between start and end (the unpaid lunch hour is not taken off). A correction needs a reason and is kept in the audit trail.</p></div>`;
+    document.querySelectorAll('[data-add]').forEach((b) => { b.onclick = () => addForm(b.dataset.add, b.dataset.day); });
     document.querySelectorAll('[data-fix]').forEach((b) => { b.onclick = () => fix(b.dataset.fix); });
   } catch (e) { $('out').innerHTML = `<div class="msg bad">${esc(e.message)}</div>`; }
+}
+function addForm(employeeId, day) {
+  const d = day || todaySAST(); const names = [...new Map(staff.filter((p) => p.employeeId).map((p) => [p.employeeId, p.name])).entries()];
+  $('modal').innerHTML = `<h2>Add a missing record</h2><div class="muted">For someone who did not clock in. Times in South African time.</div><div class="field"><label>Person</label><select id="aWho">${names.map(([id, n]) => `<option value="${esc(id)}"${id === employeeId ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div><div class="field"><label>Start</label><input type="datetime-local" id="aIn" value="${d}T08:00"></div><div class="field"><label>End (leave empty only if the person is still at work today)</label><input type="datetime-local" id="aOut" value="${d === todaySAST() ? '' : d + 'T17:00'}"></div><div class="field"><label>Reason (required)</label><textarea id="aWhy" placeholder="For example: did not clock in, confirmed by the manager"></textarea></div><div id="aErr" style="color:#A6303A;font-size:12px"></div><div class="actions"><button class="btn ghost" id="aCancel">Cancel</button><button class="btn" id="aSave">Save</button></div>`;
+  $('overlay').classList.add('open'); $('aCancel').onclick = () => $('overlay').classList.remove('open');
+  $('aSave').onclick = async () => { $('aSave').disabled = true; try { const i = $('aIn').value, o = $('aOut').value; await fn('clockCorrect')({ employeeId: $('aWho').value, inAt: i ? i + ':00+02:00' : undefined, outAt: o ? o + ':00+02:00' : undefined, reason: $('aWhy').value }); $('overlay').classList.remove('open'); await load(); } catch (e) { $('aErr').textContent = e.message; $('aSave').disabled = false; } };
 }
 const toLocal = (ts) => ts ? new Date(ts.toMillis() + 7200000).toISOString().slice(0, 16) : '';
 function fix(id) { const a = rows.find((r) => r.id === id);

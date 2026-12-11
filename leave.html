@@ -55,7 +55,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = { annual: 'Annual', sick: 'Sick', family: 'Family responsibility', maternity: 'Maternity', parental: 'Parental', prenatal: 'Ante- or post-natal visit', study: 'Study', unpaid: 'Unpaid', other: 'Other' };
 const options = (map, sel) => Object.entries(map).map(([k, v]) => `<option value="${esc(k)}" ${k === sel ? 'selected' : ''}>${esc(v)}</option>`).join('');
-const unitOf = (p, t) => (!['annual', 'sick', 'family'].includes(t) ? 'days' : !p || !p.pattern ? '' : p.pattern === 'shift' ? (t === 'annual' ? 'hours' : 'shifts') : 'days');
+const unitOf = (p, t) => (!['annual', 'sick', 'family'].includes(t) ? 'days' : !p || !p.pattern || p.pattern === 'contract' ? '' : p.pattern === 'shift' ? (t === 'annual' ? 'hours' : 'shifts') : 'days');
 const sast = () => new Date(Date.now() + 7200000).toISOString().slice(0, 10);
 
 let manager = false, executive = false, tab = 'calendar', month = sast().slice(0, 7), data = null, requests = [], openPerson = null, runs = null;
@@ -141,9 +141,9 @@ function renderCapture() {
 
 function renderPeople() {
   const bal = (p, t) => p.openingDate ? `${p.balances[t].available}${p.balances[t].scheduled ? `<div class="muted">${p.balances[t].scheduled} booked</div>` : ''}` : '–';
-  const missing = data.people.filter((p) => p.active && (!p.pattern || !p.startDate || !p.openingDate)).length;
+  const missing = data.people.filter((p) => p.active && p.pattern !== 'contract' && (!p.pattern || !p.startDate || !p.openingDate)).length;
   const rows = data.people.map((p) => `<tr><td><button data-open="${esc(p.id)}">${openPerson === p.id ? '▾' : '▸'}</button> ${esc(p.name)}<div class="muted">${esc(p.employeeNumber)} · ${esc(p.unit)}${p.active ? '' : ' · left'}</div></td>
-    <td><select data-f="pattern" data-id="${esc(p.id)}"><option value="">Choose…</option>${options({ 'five-day': 'Five-day', shift: 'Shifts' }, p.pattern)}</select></td>
+    <td><select data-f="pattern" data-id="${esc(p.id)}"><option value="">Choose…</option>${options({ 'five-day': 'Five-day', shift: 'Shifts', contract: 'Contract, no leave' }, p.pattern)}</select></td>
     <td><input type="date" data-f="startDate" data-id="${esc(p.id)}" value="${esc(p.startDate || '')}"></td>
     <td><input type="checkbox" data-f="isUnitManager" data-id="${esc(p.id)}" ${p.isUnitManager ? 'checked' : ''}></td>
     <td class="n">${bal(p, 'annual')} <span class="muted">${p.openingDate ? unitOf(p, 'annual') : ''}</span></td><td class="n">${bal(p, 'sick')}</td><td class="n">${bal(p, 'family')}</td>
